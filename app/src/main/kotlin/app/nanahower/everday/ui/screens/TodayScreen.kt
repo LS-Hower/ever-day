@@ -84,6 +84,16 @@ fun TodayScreen(
                 OutlinedButton(onClick = onImport) { Text("导入数据包") }
             }
 
+            state.exportReminder?.let { reminder ->
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = reminder,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center,
+                )
+            }
+
             state.message?.let { message ->
                 Spacer(Modifier.height(12.dp))
                 Text(

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.nanahower.everday.AppContainer
+import app.nanahower.everday.core.BackupReminder
 import app.nanahower.everday.core.DayWindow
 import app.nanahower.everday.core.PackageCodec
 import app.nanahower.everday.core.QuotePickerV1
@@ -32,6 +33,7 @@ data class TodayUiState(
     val peerStatus: String = "对方：还没配对",
     val peerDataUpdatedAt: String? = null,
     val image: androidx.compose.ui.graphics.ImageBitmap? = null,
+    val exportReminder: String? = null,
     val message: String? = null,
 )
 
@@ -153,6 +155,8 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
             }
         }
 
+        val totalCheckedDays = container.checkInService.totalCheckedDays(deviceId)
+
         return TodayUiState(
             loading = false,
             date = date,
@@ -162,12 +166,17 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
                 ?.atZone(zone)
                 ?.format(DateTimeFormatter.ofPattern("HH:mm")),
             recordValue = container.checkInService.recordValueAt(deviceId, date),
-            totalCheckedDays = container.checkInService.totalCheckedDays(deviceId),
+            totalCheckedDays = totalCheckedDays,
             peerStatus = peerStatus,
             peerDataUpdatedAt = container.settings.lastImportGeneratedAtEpochMillis?.let {
                 Instant.ofEpochMilli(it).atZone(zone)
                     .format(DateTimeFormatter.ofPattern("MM-dd HH:mm"))
             },
+            exportReminder = BackupReminder.message(
+                lastExportAt = container.settings.lastExportAtEpochMillis?.let { Instant.ofEpochMilli(it) },
+                now = now,
+                hasRecords = totalCheckedDays > 0,
+            ),
             message = _state.value.message,
         )
     }
