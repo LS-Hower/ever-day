@@ -104,6 +104,11 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
                 val report = container.packageTransfer.import(pkg, previous)
                 container.settings.lastImportGeneratedAtEpochMillis = pkg.generatedAt.toEpochMilli()
 
+                // 配对界面做出来之前，用第一个导入的包来确认"对方是谁"。
+                if (container.settings.peerDeviceId == null && pkg.deviceId != container.settings.deviceId) {
+                    container.settings.peerDeviceId = pkg.deviceId
+                }
+
                 val summary = report.summary()
                 if (report.warnings.isEmpty()) {
                     summary
