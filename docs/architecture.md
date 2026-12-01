@@ -93,6 +93,27 @@ ever-day/
 - Kotlin 编译守护进程无法创建 IPC 对象，已在 `gradle.properties` 里设置 `kotlin.compiler.execution.strategy=in-process`，并关闭文件监听；
 - Robolectric 需要一个可写的 `user.home` 来放下载锁和 android-all 缓存，`app/build.gradle.kts` 已把它指向 `build/test-home/`（首次运行会下载约 150 MB 的 android-all jar）。
 
+## 发布构建
+
+| 项 | 位置 |
+|-|-|
+| `versionCode` / `versionName` | `app/build.gradle.kts` 的 `defaultConfig`（当前 1 / 0.1.0） |
+| 签名信息 | `keystore.properties`（不入库，模板见 `keystore.properties.example`） |
+| R8 规则 | `app/proguard-rules.pro`（Gson 手工构造 JSON，无需保留模型类；只保留 zxing 与 Room 基类） |
+
+```bash
+./gradlew :app:assembleRelease
+```
+
+- 没有 `keystore.properties` 时产出 `app-release-unsigned.apk`，可以先装、可以测，但发布前必须补签名。
+- 开启 `isMinifyEnabled` 与 `isShrinkResources` 后，release 的 dex 约 1.9 MB（debug 约 24 MB，含 tooling 与未混淆代码）。
+- **R8 后的行为无法在本环境真机验证**：如果真机上出现找不到类的问题，优先怀疑自定义 View、反射或序列化，必要时补 keep 规则。
+
+## 图标与启动
+
+- 自适应图标是纯矢量：`drawable/ic_launcher_background.xml`（品牌绿 + 淡对角带）与 `drawable/ic_launcher_foreground.xml`（米色圆盘 + 细环 + 绿点），在 `mipmap-anydpi-v26/ic_launcher.xml` 里组合。minSdk 26 故不需要位图兜底。
+- 启动时用 `drawable/launch_background.xml`（品牌绿底 + 居中图标）作为 `windowBackground`，避免白屏闪烁。它同时是应用主题的一部分，Compose 首帧会覆盖掉。
+
 ## 尚未实现
 
 - 通知提醒。
