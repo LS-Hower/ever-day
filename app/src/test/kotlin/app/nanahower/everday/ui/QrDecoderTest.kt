@@ -54,4 +54,34 @@ class QrDecoderTest {
 
         assertNull(QrDecoder.decode(blank))
     }
+
+    @Test
+    fun `decodes a code embedded in a phone screenshot`() {
+        val qr = QrCode.render(code, 640).asAndroidBitmap()
+        val canvasWidth = 1080
+        val canvasHeight = 1600
+
+        val canvasPixels = IntArray(canvasWidth * canvasHeight) { 0xFFF6F3EC.toInt() }
+        val qrPixels = IntArray(qr.width * qr.height)
+        qr.getPixels(qrPixels, 0, qr.width, 0, 0, qr.width, qr.height)
+
+        val offsetX = 220
+        val offsetY = 480
+        for (y in 0 until qr.height) {
+            System.arraycopy(qrPixels, y * qr.width, canvasPixels, (offsetY + y) * canvasWidth + offsetX, qr.width)
+        }
+
+        val screenshot = Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
+        screenshot.setPixels(canvasPixels, 0, canvasWidth, 0, 0, canvasWidth, canvasHeight)
+
+        assertEquals(code, QrDecoder.decode(screenshot))
+    }
+
+    @Test
+    fun `decodes a code that was scaled down on screen`() {
+        val qr = QrCode.render(code, 640).asAndroidBitmap()
+        val scaled = Bitmap.createScaledBitmap(qr, 320, 320, true)
+
+        assertEquals(code, QrDecoder.decode(scaled))
+    }
 }

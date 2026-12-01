@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -23,7 +22,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -68,17 +67,24 @@ fun PairingScreen(
             if (qr == null) {
                 Box(
                     modifier = Modifier
-                        .size(220.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .size(240.dp)
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
             } else {
-                Image(
-                    bitmap = qr,
-                    contentDescription = "我的配对码",
-                    modifier = Modifier.size(220.dp).clip(RoundedCornerShape(14.dp)),
-                    contentScale = ContentScale.Fit,
-                )
+                // 不加圆角裁切：裁掉四角会切坏定位图案，截图后更难识别。
+                Box(
+                    modifier = Modifier
+                        .size(240.dp)
+                        .background(Color.White)
+                        .padding(8.dp),
+                ) {
+                    Image(
+                        bitmap = qr,
+                        contentDescription = "我的配对码",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
             }
 
             Spacer(Modifier.height(8.dp))

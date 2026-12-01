@@ -1,6 +1,6 @@
 # 真机测试指南
 
-> 版本 0.1.1（versionCode 2）　　包名 `app.nanahower.everday`　　最低 Android 8.0（API 26）
+> 版本 0.1.2（versionCode 3）　　包名 `app.nanahower.everday`　　最低 Android 8.0（API 26）
 
 ## 1. 生成安装包
 
@@ -55,7 +55,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 **配对**
 - [ ] 扫码能识别对方的配对码
-- [ ] 从相册选一张配对码截图也能配对
+- [ ] 从相册选一张配对码截图也能配对（0.1.2 加强：多种二值化、缩放重试、只读一次流）
 - [ ] 扫自己的码 → 提示「这是你自己的配对码」
 - [ ] 没有相机时用「导出/导入身份包」也能完成配对
 

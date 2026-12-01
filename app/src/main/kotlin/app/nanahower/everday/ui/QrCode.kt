@@ -25,7 +25,8 @@ object QrCode {
             sizePx,
             sizePx,
             mapOf(
-                EncodeHintType.MARGIN to 1,
+                // 留 4 个模块的空白边：屏幕上的一点缩放或裁切才不会伤到定位图案。
+                EncodeHintType.MARGIN to 4,
                 EncodeHintType.CHARACTER_SET to "UTF-8",
             ),
         )
