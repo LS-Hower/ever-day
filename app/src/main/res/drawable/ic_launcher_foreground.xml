@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  自适应图标的前景层：一个米色圆盘 + 细环 + 绿色圆点，
+  与每日图片的几何抽象风格同源。形状都在 72dp 安全区内。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 细环 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,54 m-33,0 a33,33 0 1,0 66,0 a33,33 0 1,0 -66,0"
+        android:strokeColor="@color/brand_cream"
+        android:strokeAlpha="0.55"
+        android:strokeWidth="3" />
+
+    <!-- 圆盘 -->
+    <path
+        android:fillColor="@color/brand_cream"
+        android:pathData="M54,54 m-24,0 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0" />
+
+    <!-- 圆盘中心的绿点 -->
+    <path
+        android:fillColor="@color/brand_green"
+        android:pathData="M54,54 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" />
+
+    <!-- 右上角的小方点，像画里随手点的一笔 -->
+    <path
+        android:fillColor="@color/brand_cream"
+        android:pathData="M74,30 h8 v8 h-8 z" />
+</vector>
