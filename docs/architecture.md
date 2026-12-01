@@ -43,8 +43,11 @@ ever-day/
 | `ui/ArtImageRenderer.kt` | 把像素数组渲染成 `ImageBitmap`；固定 1024 尺寸并按种子缓存 |
 | `ui/Quotes.kt` | 占位文案库（按版本冻结后才会成为 quote v1 的数据） |
 | `AppContainer.kt` | 手写依赖容器，无 DI 框架 |
+| `ui/Theme.kt` | 预设主题色与 `EverDayTheme` |
 | `ui/TodayViewModel.kt` | 今日页状态：归属日期、种子、打卡状态、打卡记录值、对方状态、图片、导入导出结果 |
 | `ui/HistoryViewModel.kt` | 历史页状态：任意一天的打卡情况、当日打卡记录值、图片与一句话 |
+| `ui/SettingsViewModel.kt` | 设置页状态：重置时间（含待生效值）、主题、设备、导入导出时间 |
+| `ui/screens/` | 三个页面：`TodayScreen`、`HistoryScreen`、`SettingsScreen`，以及共用的图片与日期格式 |
 
 ### 算法版本策略
 
@@ -90,8 +93,21 @@ ever-day/
 
 ## 尚未实现
 
-- 配对二维码与身份包（目前对方设备标识来自第一个导入的数据包）；
-- 主题色切换、重置时间的设置界面、通知。
+- 配对二维码与身份包（目前对方设备标识来自第一个导入的数据包，设置页可以解除配对）；
+- 通知提醒。
+
+## 重置时间的生效规则
+
+需求 §5.3 要求「修改在下一个窗口生效」。实现分两步：
+
+1. `ResetOffsetPlan.nextWindowStart` 算出当前窗口的结束时刻；
+2. 把新偏移作为“待生效值”连同生效时刻写进 `SettingsStore`，`effectiveResetOffsetMinutes(now)` 在到点后才晋升为当前值。
+
+这样做是为了避免在窗口末尾改设置时，把“今天”的归属日期追溯性地改掉。若在 23:00 把重置时间从 0 点改成 8 点，今天仍按 0 点归因，新规则从明天 00:00 起生效。
+
+## 主题
+
+五个预设主题色存在 `SettingsStore.themeIndex`，`EverDayTheme(themeIndex)` 用它生成 `lightColorScheme`。新增主题只能追加到 `ThemeOptions` 末尾——下标是持久化数据。
 
 ## 图片渲染
 

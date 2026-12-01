@@ -45,4 +45,37 @@ class SettingsStoreTest {
     fun `peer device id starts empty`() {
         assertNull(SettingsStore(context).peerDeviceId)
     }
+
+    @Test
+    fun `theme index persists`() {
+        val settings = SettingsStore(context)
+
+        assertEquals(0, settings.themeIndex)
+        settings.themeIndex = 3
+        assertEquals(3, SettingsStore(context).themeIndex)
+    }
+
+    @Test
+    fun `pending reset offset only applies after its effective time`() {
+        val settings = SettingsStore(context)
+        settings.resetOffsetMinutes = 0
+        settings.pendingResetOffsetMinutes = 480
+        settings.pendingResetOffsetEffectiveFromMillis = 1_000_000L
+
+        assertEquals(0, settings.effectiveResetOffsetMinutes(999_999L))
+        assertEquals(480, settings.effectiveResetOffsetMinutes(1_000_000L))
+
+        // 生效后待生效值应当被清空
+        assertNull(settings.pendingResetOffsetMinutes)
+        assertNull(settings.pendingResetOffsetEffectiveFromMillis)
+        assertEquals(480, settings.resetOffsetMinutes)
+    }
+
+    @Test
+    fun `no pending offset means current value is used`() {
+        val settings = SettingsStore(context)
+        settings.resetOffsetMinutes = 120
+
+        assertEquals(120, settings.effectiveResetOffsetMinutes(System.currentTimeMillis()))
+    }
 }

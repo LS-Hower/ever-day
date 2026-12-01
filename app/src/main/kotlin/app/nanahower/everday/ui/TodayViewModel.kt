@@ -65,7 +65,7 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
                     user = container.settings.deviceId,
                     now = now,
                     tzOffsetMinutes = offsetMinutes,
-                    resetOffsetMinutes = container.settings.resetOffsetMinutes,
+                    resetOffsetMinutes = container.settings.effectiveResetOffsetMinutes(now.toEpochMilli()),
                 )
                 val next = readState()
                 _state.value = next
@@ -133,7 +133,7 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
         val now = Instant.now()
         val zone = ZoneId.systemDefault()
         val offsetMinutes = now.atZone(zone).offset.totalSeconds / 60
-        val resetOffsetMinutes = container.settings.resetOffsetMinutes
+        val resetOffsetMinutes = container.settings.effectiveResetOffsetMinutes(now.toEpochMilli())
         val deviceId = container.settings.deviceId
         val peerId = container.settings.peerDeviceId
 

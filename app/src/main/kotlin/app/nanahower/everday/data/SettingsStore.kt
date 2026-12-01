@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 import java.util.UUID
 
 /**
- * 本机设置：设备标识、重置偏移、对方设备标识、上次同步时间。
+ * 本机设置：设备标识、重置偏移（含待生效值）、主题、对方设备标识、导入导出时间。
  *
  * 只用 SharedPreferences（数据就几个键），不引入额外的持久化框架。
  */
@@ -27,10 +27,24 @@ class SettingsStore(context: Context) {
         get() = prefs.getString(KEY_PEER_DEVICE_ID, null)
         set(value) = prefs.edit().putString(KEY_PEER_DEVICE_ID, value).apply()
 
-    /** 自定义重置偏移，单位分钟，范围 [0, 1439]（需求 §5.3）。 */
+    /** 当前生效的自定义重置偏移，单位分钟，范围 [0, 1439]（需求 §5.3）。 */
     var resetOffsetMinutes: Int
         get() = prefs.getInt(KEY_RESET_OFFSET, 0).coerceIn(0, 1439)
         set(value) = prefs.edit().putInt(KEY_RESET_OFFSET, value.coerceIn(0, 1439)).apply()
+
+    /** 已排定、尚未生效的重置偏移。 */
+    var pendingResetOffsetMinutes: Int?
+        get() = prefs.getInt(KEY_PENDING_RESET_OFFSET, -1).takeIf { it >= 0 }
+        set(value) = prefs.edit().putInt(KEY_PENDING_RESET_OFFSET, value ?: -1).apply()
+
+    /** 待生效偏移的生效时刻（epoch millis）。 */
+    var pendingResetOffsetEffectiveFromMillis: Long?
+        get() = prefs.getLong(KEY_PENDING_RESET_FROM, 0L).takeIf { it > 0L }
+        set(value) = prefs.edit().putLong(KEY_PENDING_RESET_FROM, value ?: 0L).apply()
+
+    var themeIndex: Int
+        get() = prefs.getInt(KEY_THEME_INDEX, 0)
+        set(value) = prefs.edit().putInt(KEY_THEME_INDEX, value).apply()
 
     var lastExportAtEpochMillis: Long?
         get() = prefs.getLong(KEY_LAST_EXPORT, 0L).takeIf { it > 0L }
@@ -41,11 +55,30 @@ class SettingsStore(context: Context) {
         get() = prefs.getLong(KEY_LAST_IMPORT, 0L).takeIf { it > 0L }
         set(value) = prefs.edit().putLong(KEY_LAST_IMPORT, value ?: 0L).apply()
 
+    /**
+     * 按当前时刻解析应当使用的重置偏移。
+     *
+     * 待生效的偏移一旦到达生效时刻就晋升为当前值（需求 §5.3：下一个窗口生效）。
+     */
+    fun effectiveResetOffsetMinutes(nowMillis: Long): Int {
+        val pending = pendingResetOffsetMinutes ?: return resetOffsetMinutes
+        val from = pendingResetOffsetEffectiveFromMillis ?: return resetOffsetMinutes
+        if (nowMillis < from) return resetOffsetMinutes
+
+        resetOffsetMinutes = pending
+        pendingResetOffsetMinutes = null
+        pendingResetOffsetEffectiveFromMillis = null
+        return pending
+    }
+
     private companion object {
         const val PREFS_NAME = "ever-day-settings"
         const val KEY_DEVICE_ID = "device_id"
         const val KEY_PEER_DEVICE_ID = "peer_device_id"
         const val KEY_RESET_OFFSET = "reset_offset_minutes"
+        const val KEY_PENDING_RESET_OFFSET = "pending_reset_offset_minutes"
+        const val KEY_PENDING_RESET_FROM = "pending_reset_offset_from"
+        const val KEY_THEME_INDEX = "theme_index"
         const val KEY_LAST_EXPORT = "last_export_at"
         const val KEY_LAST_IMPORT = "last_import_at"
     }
