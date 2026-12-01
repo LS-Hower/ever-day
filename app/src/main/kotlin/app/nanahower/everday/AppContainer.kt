@@ -7,6 +7,8 @@ import app.nanahower.everday.core.PackageTransferService
 import app.nanahower.everday.data.EverDayDatabase
 import app.nanahower.everday.data.RoomRecordStore
 import app.nanahower.everday.data.SettingsStore
+import app.nanahower.everday.reminder.Notifications
+import app.nanahower.everday.reminder.ReminderScheduler
 
 /**
  * 手写依赖容器：这个规模的 app 不需要 DI 框架。
@@ -25,6 +27,12 @@ class AppContainer(context: Context) {
     val checkInService: CheckInService = CheckInService(recordStore)
 
     val packageTransfer: PackageTransferService = PackageTransferService(recordStore, BuildConfig.VERSION_NAME)
+
+    val reminderScheduler: ReminderScheduler = ReminderScheduler(applicationContext, settings, recordStore)
+
+    init {
+        Notifications.ensureChannel(applicationContext)
+    }
 }
 
 class EverDayApp : Application() {

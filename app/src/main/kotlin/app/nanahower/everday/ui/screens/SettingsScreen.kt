@@ -20,6 +20,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +40,11 @@ fun SettingsScreen(
     onThemeChange: (Int) -> Unit,
     onUnpair: () -> Unit,
     onOpenPairing: () -> Unit,
+    onToggleReminder: (Boolean) -> Unit,
+    onIntervalChange: (Int) -> Unit,
+    onQuietStartChange: (Int) -> Unit,
+    onQuietEndChange: (Int) -> Unit,
+    onOpenExactAlarmSettings: () -> Unit,
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -74,12 +80,75 @@ fun SettingsScreen(
                 text = "默认 0 点重置：凌晨 3 点打卡会记到前一天。推迟 8 小时后，凌晨 3 点就算当天。",
                 style = MaterialTheme.typography.labelSmall,
             )
-            val pendingHours = state.pendingResetOffsetMinutes
-            if (pendingHours != null) {
+            state.pendingResetOffsetMinutes?.let { pending ->
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "已预约：${pendingHours / 60} 小时，将于 ${state.pendingEffectiveFrom} 生效",
+                    text = "已预约：${pending / 60} 小时，将于 ${state.pendingEffectiveFrom} 生效",
                     style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+
+            Spacer(Modifier.height(24.dp))
+            SectionTitle("打卡提醒")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(text = "提醒我打卡", style = MaterialTheme.typography.bodyMedium)
+                Switch(checked = state.reminderEnabled, onCheckedChange = onToggleReminder)
+            }
+
+            if (state.reminderEnabled) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "每 ${state.reminderIntervalHours} 小时提醒一次，直到当天打卡",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Slider(
+                    value = state.reminderIntervalHours.toFloat(),
+                    onValueChange = { onIntervalChange(it.roundToInt()) },
+                    valueRange = 1f..12f,
+                    steps = 10,
+                )
+
+                HourRow(
+                    label = "静默时段开始",
+                    value = state.quietStartLabel,
+                    onMinus = { onQuietStartChange((state.quietStartMinutes - 60 + 1440) % 1440) },
+                    onPlus = { onQuietStartChange((state.quietStartMinutes + 60) % 1440) },
+                )
+                HourRow(
+                    label = "静默时段结束",
+                    value = state.quietEndLabel,
+                    onMinus = { onQuietEndChange((state.quietEndMinutes - 60 + 1440) % 1440) },
+                    onPlus = { onQuietEndChange((state.quietEndMinutes + 60) % 1440) },
+                )
+                Text(
+                    text = "静默时段内不提醒；落在里面的提醒会推迟到结束后再发。",
+                    style = MaterialTheme.typography.labelSmall,
+                )
+
+                Spacer(Modifier.height(8.dp))
+                InfoRow("下次提醒", state.nextReminderAt ?: "—")
+
+                if (!state.exactAlarmAllowed) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "没有精确提醒权限，提醒可能晚几分钟到一小时。",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    TextButton(onClick = onOpenExactAlarmSettings) { Text("去允许精确提醒") }
+                }
+            }
+
+            if (!state.notificationsAllowed) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "通知权限未开启，提醒不会显示。请在系统设置里允许 ever-day 发送通知。",
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
@@ -141,6 +210,27 @@ fun SettingsScreen(
                 Spacer(Modifier.height(16.dp))
                 Text(text = message, style = MaterialTheme.typography.labelMedium)
             }
+        }
+    }
+}
+
+@Composable
+private fun HourRow(
+    label: String,
+    value: String,
+    onMinus: () -> Unit,
+    onPlus: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = label, style = MaterialTheme.typography.bodySmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onMinus) { Text("−") }
+            Text(text = value, style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = onPlus) { Text("+") }
         }
     }
 }

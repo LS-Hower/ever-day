@@ -18,4 +18,11 @@ object DayWindow {
             .minusMinutes(resetOffsetMinutes.toLong())
             .toLocalDate()
     }
+
+    /** [instant] 所在窗口的开始时刻（归属日期的 00:00 + offset）。 */
+    fun windowStart(instant: Instant, tzOffsetMinutes: Int, resetOffsetMinutes: Int): Instant {
+        val zone = ZoneOffset.ofTotalSeconds(tzOffsetMinutes * 60)
+        val date = attributionDate(instant, tzOffsetMinutes, resetOffsetMinutes)
+        return date.atStartOfDay().plusMinutes(resetOffsetMinutes.toLong()).toInstant(zone)
+    }
 }

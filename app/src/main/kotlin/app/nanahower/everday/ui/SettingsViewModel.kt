@@ -1,5 +1,6 @@
 package app.nanahower.everday.ui
 
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -24,9 +25,21 @@ data class SettingsUiState(
     val themeIndex: Int = 0,
     val lastExportAt: String? = null,
     val lastImportAt: String? = null,
+    val reminderEnabled: Boolean = true,
+    val reminderIntervalHours: Int = 3,
+    val quietStartMinutes: Int = 23 * 60,
+    val quietEndMinutes: Int = 8 * 60,
+    val nextReminderAt: String? = null,
+    val exactAlarmAllowed: Boolean = true,
+    val notificationsAllowed: Boolean = true,
     val message: String? = null,
 ) {
     val resetOffsetHours: Int get() = resetOffsetMinutes / 60
+    val quietStartLabel: String get() = quietLabel(quietStartMinutes)
+    val quietEndLabel: String get() = quietLabel(quietEndMinutes)
+
+    private fun quietLabel(minutes: Int): String =
+        "%02d:%02d".format(minutes / 60, minutes % 60)
 }
 
 class SettingsViewModel(private val container: AppContainer) : ViewModel() {
@@ -62,6 +75,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
                 settings.pendingResetOffsetMinutes = null
                 settings.pendingResetOffsetEffectiveFromMillis = null
                 _state.value = readState().copy(message = "重置时间已恢复为当前生效值")
+                rescheduleReminders()
                 return@launch
             }
 
@@ -71,6 +85,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
             _state.value = readState().copy(
                 message = "已预约：新的重置时间将在 " + effectiveFrom.atZone(zone).format(STAMP) + " 生效",
             )
+            rescheduleReminders()
         }
     }
 
@@ -83,6 +98,48 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     fun unpair() {
         container.settings.peerDeviceId = null
         _state.value = readState().copy(message = "已解除配对，历史记录仍保留在本机")
+    }
+
+    fun setReminderEnabled(enabled: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            container.settings.reminderEnabled = enabled
+            if (enabled) {
+                container.reminderScheduler.ensureScheduled()
+            } else {
+                container.reminderScheduler.cancel()
+            }
+            _state.value = readState()
+        }
+    }
+
+    fun setReminderIntervalHours(hours: Int) {
+        viewModelScope.launch(Dispatchers.IO) {
+            container.settings.reminderIntervalHours = hours
+            rescheduleReminders()
+            _state.value = readState()
+        }
+    }
+
+    fun setQuietStart(minutes: Int) {
+        viewModelScope.launch(Dispatchers.IO) {
+            container.settings.quietStartMinutes = minutes
+            rescheduleReminders()
+            _state.value = readState()
+        }
+    }
+
+    fun setQuietEnd(minutes: Int) {
+        viewModelScope.launch(Dispatchers.IO) {
+            container.settings.quietEndMinutes = minutes
+            rescheduleReminders()
+            _state.value = readState()
+        }
+    }
+
+    private fun rescheduleReminders() {
+        if (container.settings.reminderEnabled) {
+            container.reminderScheduler.ensureScheduled()
+        }
     }
 
     private fun readState(): SettingsUiState {
@@ -104,6 +161,16 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
                 ?.let { Instant.ofEpochMilli(it).atZone(zone).format(STAMP) },
             lastImportAt = settings.lastImportGeneratedAtEpochMillis
                 ?.let { Instant.ofEpochMilli(it).atZone(zone).format(STAMP) },
+            reminderEnabled = settings.reminderEnabled,
+            reminderIntervalHours = settings.reminderIntervalHours,
+            quietStartMinutes = settings.quietStartMinutes,
+            quietEndMinutes = settings.quietEndMinutes,
+            nextReminderAt = settings.nextReminderAtMillis
+                ?.let { Instant.ofEpochMilli(it).atZone(zone).format(STAMP) },
+            exactAlarmAllowed = container.reminderScheduler.canScheduleExactAlarms(),
+            notificationsAllowed = NotificationManagerCompat
+                .from(container.applicationContext)
+                .areNotificationsEnabled(),
             message = _state.value.message,
         )
     }

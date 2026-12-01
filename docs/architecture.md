@@ -50,6 +50,10 @@ ever-day/
 | `ui/PairingViewModel.kt` | 配对页状态：本机配对码、二维码、对方设备标识 |
 | `ui/QrCode.kt` | 用 zxing 把配对身份编码成二维码位图 |
 | `ui/screens/` | 四个页面：`TodayScreen`、`HistoryScreen`、`SettingsScreen`、`PairingScreen`，以及共用的图片与日期格式 |
+| `reminder/ReminderScheduler.kt` | 计算下次提醒时刻并通过 AlarmManager 注册一次性闹钟 |
+| `reminder/ReminderReceiver.kt` | 到点时再查一次库，未打卡才发通知，然后重排下一次 |
+| `reminder/BootReceiver.kt` | 重启、改时间/时区、应用更新后重排 |
+| `reminder/Notifications.kt` | 通知渠道与通知内容 |
 
 ### 算法版本策略
 
@@ -116,7 +120,16 @@ ever-day/
 
 ## 尚未实现
 
-- 通知提醒。
+- 通知提醒的真机验证（静音、Doze、电池优化等行为只能在实际设备上确认）。
+
+## 打卡提醒
+
+- 规则全在 core 的 `ReminderSchedule`（纯函数，有测试）：从窗口起点开始每 n 小时一个时段，落在静默时段的推到静默结束，错过多个时段不补发。
+- 用**一次性** `AlarmManager` 闹钟而不是重复闹钟：Doze 下重复闹钟会被合并、漂移；每次触发后重排还能顺便重新判断“是否已打卡”“是否跨天”。
+- 触发时**必须再查一次库**：闹钟排下之后用户可能已经打卡，或已经跨天。
+- 权限：`POST_NOTIFICATIONS`（Android 13+ 运行时申请）、`SCHEDULE_EXACT_ALARM`（Android 12+，Android 14 起对 targetSdk ≥ 33 默认拒绝，需要在设置页引导用户去系统设置开启）。没有精确权限时退化为 `setAndAllowWhileIdle`，可能晚几分钟到一小时。
+- 自愈：`BOOT_COMPLETED`、`TIME_SET`、`TIMEZONE_CHANGED`、`MY_PACKAGE_REPLACED` 以及每次冷启动都会重排；已排期时刻存在 `SettingsStore` 里。
+- 通知是普通渠道（`IMPORTANCE_DEFAULT`），不指定铃声、不做全屏；响不响取决于用户自己的通知设置。
 - 扫码配对的**真机验证**：本环境没有相机也没有模拟器，只做到编译通过与“二维码能被 zxing 自己解码回来”的测试。
 
 ## 配对

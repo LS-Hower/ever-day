@@ -72,6 +72,8 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
                 val next = readState()
                 _state.value = next
                 loadImage(next.seed)
+                // 打卡后当天的提醒就不需要了，重排到下一个窗口。
+                container.reminderScheduler.ensureScheduled()
             } finally {
                 inFlight.set(false)
             }

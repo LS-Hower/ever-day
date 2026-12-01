@@ -78,4 +78,32 @@ class SettingsStoreTest {
 
         assertEquals(120, settings.effectiveResetOffsetMinutes(System.currentTimeMillis()))
     }
+
+    @Test
+    fun `reminder settings have sensible defaults`() {
+        val settings = SettingsStore(context)
+
+        assertEquals(true, settings.reminderEnabled)
+        assertEquals(3, settings.reminderIntervalHours)
+        assertEquals(23 * 60, settings.quietStartMinutes)
+        assertEquals(8 * 60, settings.quietEndMinutes)
+        assertNull(settings.nextReminderAtMillis)
+    }
+
+    @Test
+    fun `reminder interval and quiet hours are clamped`() {
+        val settings = SettingsStore(context)
+
+        settings.reminderIntervalHours = 0
+        assertEquals(1, settings.reminderIntervalHours)
+
+        settings.reminderIntervalHours = 99
+        assertEquals(12, settings.reminderIntervalHours)
+
+        settings.quietStartMinutes = -1
+        assertEquals(0, settings.quietStartMinutes)
+
+        settings.quietEndMinutes = 2000
+        assertEquals(1439, settings.quietEndMinutes)
+    }
 }
