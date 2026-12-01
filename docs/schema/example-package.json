@@ -1,0 +1,25 @@
+{
+  "format": "everday-data-package",
+  "formatVersion": 1,
+  "generatedAt": "2026-12-01T11:30:00Z",
+  "generator": { "app": "ever-day", "appVersion": "0.1.0" },
+  "deviceId": "a3f9c1d2e7b4",
+  "scope": "full",
+  "algorithms": { "image": 1, "quote": 1, "streak": 1 },
+  "records": [
+    {
+      "user": "a3f9c1d2e7b4",
+      "date": "2026-12-10",
+      "checkedAt": "2026-12-10T00:42:11Z",
+      "tzOffsetMinutes": 480,
+      "resetOffsetMinutes": 0
+    },
+    {
+      "user": "7c2b90aa31d8",
+      "date": "2026-12-10",
+      "checkedAt": "2026-12-10T13:05:40Z",
+      "tzOffsetMinutes": 480,
+      "resetOffsetMinutes": 480
+    }
+  ]
+}

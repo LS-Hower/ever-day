@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ever-day.local/schema/data-package-v1.json",
+  "title": "ever-day data package v1",
+  "description": "Two-device check-in data package. Normative spec: docs/data-package.md",
+  "type": "object",
+  "required": ["format", "formatVersion", "generatedAt", "generator", "deviceId", "scope", "records"],
+  "additionalProperties": true,
+  "properties": {
+    "format": { "const": "everday-data-package" },
+    "formatVersion": { "type": "integer", "const": 1 },
+    "generatedAt": { "type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
+    "generator": {
+      "type": "object",
+      "required": ["app", "appVersion"],
+      "additionalProperties": true,
+      "properties": {
+        "app": { "type": "string" },
+        "appVersion": { "type": "string" }
+      }
+    },
+    "deviceId": { "type": "string", "pattern": "^[a-z0-9-]{6,32}$" },
+    "scope": { "enum": ["full", "incremental"] },
+    "algorithms": {
+      "type": "object",
+      "additionalProperties": { "type": "integer", "minimum": 1 },
+      "properties": {
+        "image": { "type": "integer", "minimum": 1 },
+        "quote": { "type": "integer", "minimum": 1 },
+        "streak": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "records": {
+      "type": "array",
+      "maxItems": 200000,
+      "items": { "$ref": "#/$defs/record" }
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "required": ["user", "date", "checkedAt", "tzOffsetMinutes", "resetOffsetMinutes"],
+      "additionalProperties": true,
+      "properties": {
+        "user": { "type": "string", "pattern": "^[a-z0-9-]{6,32}$" },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "checkedAt": { "type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
+        "tzOffsetMinutes": { "type": "integer", "minimum": -720, "maximum": 840 },
+        "resetOffsetMinutes": { "type": "integer", "minimum": 0, "maximum": 1439 }
+      }
+    }
+  }
+}
