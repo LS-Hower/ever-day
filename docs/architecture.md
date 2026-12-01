@@ -129,6 +129,7 @@ ever-day/
 - 触发时**必须再查一次库**：闹钟排下之后用户可能已经打卡，或已经跨天。
 - 权限：`POST_NOTIFICATIONS`（Android 13+ 运行时申请）、`SCHEDULE_EXACT_ALARM`（Android 12+，Android 14 起对 targetSdk ≥ 33 默认拒绝，需要在设置页引导用户去系统设置开启）。没有精确权限时退化为 `setAndAllowWhileIdle`，可能晚几分钟到一小时。
 - 自愈：`BOOT_COMPLETED`、`TIME_SET`、`TIMEZONE_CHANGED`、`MY_PACKAGE_REPLACED` 以及每次冷启动都会重排；已排期时刻存在 `SettingsStore` 里。
+- 电池优化：国产 ROM 常会限制后台运行，所以设置页显示当前是否已被排除在电池优化之外，并提供按钮走 `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`；部分 ROM 不认这个 intent 时退回 `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` 列表页，再不行就给文字路径。从系统设置返回时用 `OnResume` 重新读取状态。
 - 通知是普通渠道（`IMPORTANCE_DEFAULT`），不指定铃声、不做全屏；响不响取决于用户自己的通知设置。
 - 扫码配对的**真机验证**：本环境没有相机也没有模拟器，只做到编译通过与“二维码能被 zxing 自己解码回来”的测试。
 

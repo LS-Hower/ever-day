@@ -11,13 +11,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import com.journeyapps.barcodescanner.ScanContract
@@ -38,13 +43,15 @@ private enum class Screen { TODAY, HISTORY, SETTINGS, PAIRING }
 
 class MainActivity : ComponentActivity() {
 
+    private lateinit var settingsViewModel: SettingsViewModel
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         val container = (application as EverDayApp).container
         val todayViewModel = ViewModelProvider(this, TodayViewModel.Factory(container))[TodayViewModel::class.java]
         val historyViewModel = ViewModelProvider(this, HistoryViewModel.Factory(container))[HistoryViewModel::class.java]
-        val settingsViewModel = ViewModelProvider(this, SettingsViewModel.Factory(container))[SettingsViewModel::class.java]
+        settingsViewModel = ViewModelProvider(this, SettingsViewModel.Factory(container))[SettingsViewModel::class.java]
         val pairingViewModel = ViewModelProvider(this, PairingViewModel.Factory(container))[PairingViewModel::class.java]
 
         // 冷启动时对齐提醒：闹钟可能在重启、清缓存后丢失。
@@ -115,23 +122,29 @@ class MainActivity : ComponentActivity() {
                         onBack = { screen = Screen.TODAY },
                     )
 
-                    Screen.SETTINGS -> SettingsScreen(
-                        state = settings,
-                        onBack = {
-                            screen = Screen.TODAY
-                            // 重置时间可能变了，回到今日页时重新归因。
-                            todayViewModel.refresh()
-                        },
-                        onResetOffsetChange = settingsViewModel::setResetOffsetHours,
-                        onThemeChange = settingsViewModel::setTheme,
-                        onUnpair = settingsViewModel::unpair,
-                        onOpenPairing = { screen = Screen.PAIRING },
-                        onToggleReminder = settingsViewModel::setReminderEnabled,
-                        onIntervalChange = settingsViewModel::setReminderIntervalHours,
-                        onQuietStartChange = settingsViewModel::setQuietStart,
-                        onQuietEndChange = settingsViewModel::setQuietEnd,
-                        onOpenExactAlarmSettings = ::openExactAlarmSettings,
-                    )
+                    Screen.SETTINGS -> {
+                        // 从系统设置页返回时刷新权限状态（精确提醒、电池优化、通知）。
+                        OnResume { settingsViewModel.refresh() }
+
+                        SettingsScreen(
+                            state = settings,
+                            onBack = {
+                                screen = Screen.TODAY
+                                // 重置时间可能变了，回到今日页时重新归因。
+                                todayViewModel.refresh()
+                            },
+                            onResetOffsetChange = settingsViewModel::setResetOffsetHours,
+                            onThemeChange = settingsViewModel::setTheme,
+                            onUnpair = settingsViewModel::unpair,
+                            onOpenPairing = { screen = Screen.PAIRING },
+                            onToggleReminder = settingsViewModel::setReminderEnabled,
+                            onIntervalChange = settingsViewModel::setReminderIntervalHours,
+                            onQuietStartChange = settingsViewModel::setQuietStart,
+                            onQuietEndChange = settingsViewModel::setQuietEnd,
+                            onOpenExactAlarmSettings = ::openExactAlarmSettings,
+                            onRequestIgnoreBatteryOptimization = ::requestIgnoreBatteryOptimization,
+                        )
+                    }
 
                     Screen.PAIRING -> PairingScreen(
                         state = pairing,
@@ -171,5 +184,48 @@ class MainActivity : ComponentActivity() {
                 ),
             )
         }
+    }
+
+    /**
+     * 请求把本应用排除在电池优化之外。
+     *
+     * 优先直接弹系统确认框；部分国产 ROM 不认这个 intent，退回电池优化列表页，
+     * 由用户自己找到 ever-day。
+     */
+    private fun requestIgnoreBatteryOptimization() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+
+        val direct = Intent(
+            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+            Uri.parse("package:$packageName"),
+        )
+
+        val opened = runCatching {
+            startActivity(direct)
+            true
+        }.getOrElse {
+            runCatching {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                true
+            }.getOrDefault(false)
+        }
+
+        if (!opened) {
+            // 连列表页都打不开时，至少给出可照做的文字路径。
+            settingsViewModel.showBatteryHint()
+        }
+    }
+}
+
+/** 在宿主 Activity 每次回到前台时执行一次 [action]。 */
+@Composable
+private fun OnResume(action: () -> Unit) {
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) action()
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
     }
 }

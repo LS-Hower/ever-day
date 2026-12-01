@@ -45,6 +45,7 @@ fun SettingsScreen(
     onQuietStartChange: (Int) -> Unit,
     onQuietEndChange: (Int) -> Unit,
     onOpenExactAlarmSettings: () -> Unit,
+    onRequestIgnoreBatteryOptimization: () -> Unit,
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -141,6 +142,18 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.primary,
                     )
                     TextButton(onClick = onOpenExactAlarmSettings) { Text("去允许精确提醒") }
+                }
+
+                if (state.batteryOptimizationIgnored) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(text = "已允许后台运行", style = MaterialTheme.typography.labelSmall)
+                } else {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "有些系统会限制后台运行，导致提醒不准时。把 ever-day 加入电池优化白名单可以缓解。",
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                    TextButton(onClick = onRequestIgnoreBatteryOptimization) { Text("关闭电池优化") }
                 }
             }
 

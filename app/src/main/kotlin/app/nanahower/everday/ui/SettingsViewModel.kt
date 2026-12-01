@@ -1,5 +1,8 @@
 package app.nanahower.everday.ui
 
+import android.content.Context
+import android.os.Build
+import android.os.PowerManager
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -32,6 +35,7 @@ data class SettingsUiState(
     val nextReminderAt: String? = null,
     val exactAlarmAllowed: Boolean = true,
     val notificationsAllowed: Boolean = true,
+    val batteryOptimizationIgnored: Boolean = false,
     val message: String? = null,
 ) {
     val resetOffsetHours: Int get() = resetOffsetMinutes / 60
@@ -98,6 +102,13 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     fun unpair() {
         container.settings.peerDeviceId = null
         _state.value = readState().copy(message = "已解除配对，历史记录仍保留在本机")
+    }
+
+    /** 系统设置页打不开时的兜底文字提示。 */
+    fun showBatteryHint() {
+        _state.value = _state.value.copy(
+            message = "请在系统设置 → 电池 → 电池优化 中把 ever-day 设为“不优化”",
+        )
     }
 
     fun setReminderEnabled(enabled: Boolean) {
@@ -171,8 +182,17 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
             notificationsAllowed = NotificationManagerCompat
                 .from(container.applicationContext)
                 .areNotificationsEnabled(),
+            batteryOptimizationIgnored = isIgnoringBatteryOptimizations(),
             message = _state.value.message,
         )
+    }
+
+    /** 是否已经被排除在电池优化之外；Android 6 以下没有这个概念，直接视为已允许。 */
+    private fun isIgnoringBatteryOptimizations(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+        val powerManager = container.applicationContext
+            .getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
+        return powerManager.isIgnoringBatteryOptimizations(container.applicationContext.packageName)
     }
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
