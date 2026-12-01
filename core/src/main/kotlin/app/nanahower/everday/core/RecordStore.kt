@@ -13,6 +13,11 @@ interface RecordStore {
     /** 写入或覆盖一条记录。 */
     fun upsert(record: Record)
 
+    /** 批量写入；默认逐条写入，实现方可覆盖以获得事务性批量写。 */
+    fun upsertAll(records: List<Record>) {
+        records.forEach(::upsert)
+    }
+
     fun all(): List<Record>
 
     fun find(user: String, date: LocalDate): Record?

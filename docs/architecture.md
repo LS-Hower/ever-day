@@ -28,6 +28,7 @@ ever-day/
 | `QuotePickerV1.kt` | 每日一句话 v1：按种子抽取 |
 | `RecordStore.kt` | 存储契约 + 内存实现（测试用） |
 | `CheckInService.kt` | 打卡写入（幂等）、打卡记录值查询 |
+| `PackageTransferService.kt` | 导出数据包、导入合并、软校验告警（规范 §7.2） |
 
 ### app 里有什么
 
@@ -37,9 +38,10 @@ ever-day/
 | `data/RecordDao.kt` | 阻塞式 DAO（调用方负责切到 IO 线程） |
 | `data/EverDayDatabase.kt` | Room 数据库，导出 schema 到 `app/schemas/` |
 | `data/RoomRecordStore.kt` | `RecordStore` 的 Room 实现 |
-| `data/SettingsStore.kt` | SharedPreferences：设备标识、重置偏移、对方设备标识 |
+| `data/SettingsStore.kt` | SharedPreferences：设备标识、重置偏移、对方设备标识、导入导出时间 |
+| `data/PackageFileIo.kt` | 通过 `contentResolver` 读写 `.everday` 文件 |
 | `AppContainer.kt` | 手写依赖容器，无 DI 框架 |
-| `ui/TodayViewModel.kt` | 今日页状态：归属日期、种子、打卡状态、打卡记录值 |
+| `ui/TodayViewModel.kt` | 今日页状态：归属日期、种子、打卡状态、打卡记录值、对方状态、导入导出结果 |
 
 ### 算法版本策略
 
@@ -85,7 +87,12 @@ ever-day/
 
 ## 尚未实现
 
-- 配对二维码与身份包；
-- 数据包导出/导入的 UI（SAF）与权限提示；
+- 配对二维码与身份包（目前对方设备标识只能手工写入，界面尚未提供配对入口）；
 - 每日图片在界面上的渲染（目前只渲染一句话与种子）；
 - 历史页、主题色切换、重置时间的设置界面、通知。
+
+## 导入导出的当前行为
+
+- 导出：`CreateDocument` 选择保存位置，文件名形如 `ever-day-20261201-2030-a3f9c1.everday`，内容是 UTF-8 JSON。
+- 导入：`OpenDocument` 选任意文件；硬校验失败时提示错误且本地数据不变，软校验只给告警（记录时刻与日期不符、包比上次导入更旧、包来自更新版本的应用）。
+- 导入成功后立即刷新今日页，并更新“对方数据更新至”的依据时间（今日页会显示这个时间）。

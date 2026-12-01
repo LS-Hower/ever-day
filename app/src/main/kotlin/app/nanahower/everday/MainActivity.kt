@@ -2,20 +2,24 @@ package app.nanahower.everday
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -37,14 +41,33 @@ class MainActivity : ComponentActivity() {
         setContent {
             EverDayTheme {
                 val state by viewModel.state.collectAsState()
-                TodayScreen(state = state, onCheckIn = viewModel::checkIn)
+
+                val exportLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.CreateDocument("application/json"),
+                ) { uri -> uri?.let(viewModel::exportTo) }
+
+                val importLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.OpenDocument(),
+                ) { uri -> uri?.let(viewModel::importFrom) }
+
+                TodayScreen(
+                    state = state,
+                    onCheckIn = viewModel::checkIn,
+                    onExport = { exportLauncher.launch(viewModel.suggestedExportName()) },
+                    onImport = { importLauncher.launch(arrayOf("*/*")) },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun TodayScreen(state: TodayUiState, onCheckIn: () -> Unit) {
+private fun TodayScreen(
+    state: TodayUiState,
+    onCheckIn: () -> Unit,
+    onExport: () -> Unit,
+    onImport: () -> Unit,
+) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier.fillMaxSize().padding(24.dp),
@@ -81,17 +104,37 @@ private fun TodayScreen(state: TodayUiState, onCheckIn: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
             )
 
+            Spacer(Modifier.height(8.dp))
+            Text(text = state.peerStatus, style = MaterialTheme.typography.bodySmall)
+            state.peerDataUpdatedAt?.let { updatedAt ->
+                Text(
+                    text = "对方数据更新至 $updatedAt",
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+
+            Spacer(Modifier.height(24.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OutlinedButton(onClick = onExport) { Text("导出数据包") }
+                OutlinedButton(onClick = onImport) { Text("导入数据包") }
+            }
+
+            val message = state.message
+            if (message != null) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.labelMedium,
+                    textAlign = TextAlign.Center,
+                )
+            }
+
             Spacer(Modifier.height(24.dp))
             Text(
                 text = state.quote,
                 style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-            )
-
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = "对方：还没有数据（导入数据包后显示）",
-                style = MaterialTheme.typography.labelSmall,
                 textAlign = TextAlign.Center,
             )
         }

@@ -1,12 +1,15 @@
 package app.nanahower.everday.ui
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.nanahower.everday.AppContainer
 import app.nanahower.everday.core.DayWindow
+import app.nanahower.everday.core.PackageCodec
 import app.nanahower.everday.core.QuotePickerV1
 import app.nanahower.everday.core.Seed
+import app.nanahower.everday.data.PackageFileIo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +29,9 @@ data class TodayUiState(
     val checkedAtLocal: String? = null,
     val recordValue: Int = 0,
     val totalCheckedDays: Int = 0,
+    val peerStatus: String = "对方：还没配对",
+    val peerDataUpdatedAt: String? = null,
+    val message: String? = null,
 )
 
 class TodayViewModel(private val container: AppContainer) : ViewModel() {
@@ -51,11 +57,11 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
             try {
                 val now = Instant.now()
                 val zone = ZoneId.systemDefault()
-                val tzOffsetMinutes = now.atZone(zone).offset.totalSeconds / 60
+                val offsetMinutes = now.atZone(zone).offset.totalSeconds / 60
                 container.checkInService.checkIn(
                     user = container.settings.deviceId,
                     now = now,
-                    tzOffsetMinutes = tzOffsetMinutes,
+                    tzOffsetMinutes = offsetMinutes,
                     resetOffsetMinutes = container.settings.resetOffsetMinutes,
                 )
                 _state.value = readState()
@@ -65,16 +71,77 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    fun suggestedExportName(): String {
+        val stamp = java.time.LocalDateTime.now()
+            .format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmm"))
+        val shortId = container.settings.deviceId.take(6)
+        return "ever-day-$stamp-$shortId.everday"
+    }
+
+    fun exportTo(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val text = container.packageTransfer.exportText(container.settings.deviceId)
+                val count = container.recordStore.all().size
+                PackageFileIo.write(container.applicationContext, uri, text)
+                container.settings.lastExportAtEpochMillis = System.currentTimeMillis()
+                "已导出 $count 条记录"
+            }.onSuccess { message ->
+                _state.value = readState().copy(message = message)
+            }.onFailure { error ->
+                _state.value = readState().copy(message = "导出失败：${error.message ?: "未知错误"}")
+            }
+        }
+    }
+
+    fun importFrom(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val text = PackageFileIo.read(container.applicationContext, uri)
+                val pkg = PackageCodec.decode(text)
+                val previous = container.settings.lastImportGeneratedAtEpochMillis
+                    ?.let { Instant.ofEpochMilli(it) }
+                val report = container.packageTransfer.import(pkg, previous)
+                container.settings.lastImportGeneratedAtEpochMillis = pkg.generatedAt.toEpochMilli()
+
+                val summary = report.summary()
+                if (report.warnings.isEmpty()) {
+                    summary
+                } else {
+                    summary + "；" + report.warnings.joinToString("；")
+                }
+            }.onSuccess { message ->
+                _state.value = readState().copy(message = message)
+            }.onFailure { error ->
+                _state.value = readState().copy(message = "导入失败：${error.message ?: "未知错误"}")
+            }
+        }
+    }
+
     /** 在 IO 线程调用：Room 的 DAO 是阻塞式的。 */
     private fun readState(): TodayUiState {
         val now = Instant.now()
         val zone = ZoneId.systemDefault()
-        val tzOffsetMinutes = now.atZone(zone).offset.totalSeconds / 60
+        val offsetMinutes = now.atZone(zone).offset.totalSeconds / 60
         val resetOffsetMinutes = container.settings.resetOffsetMinutes
         val deviceId = container.settings.deviceId
+        val peerId = container.settings.peerDeviceId
 
-        val date = DayWindow.attributionDate(now, tzOffsetMinutes, resetOffsetMinutes)
+        val date = DayWindow.attributionDate(now, offsetMinutes, resetOffsetMinutes)
         val record = container.checkInService.recordOf(deviceId, date)
+
+        val peerStatus = when {
+            peerId == null -> "对方：还没配对"
+            else -> {
+                val peerRecord = container.checkInService.recordOf(peerId, date)
+                if (peerRecord == null) {
+                    "对方：今天还没打卡"
+                } else {
+                    "对方：已打卡 " + peerRecord.checkedAt.atZone(zone)
+                        .format(DateTimeFormatter.ofPattern("HH:mm"))
+                }
+            }
+        }
 
         return TodayUiState(
             loading = false,
@@ -86,6 +153,12 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
                 ?.format(DateTimeFormatter.ofPattern("HH:mm")),
             recordValue = container.checkInService.recordValueAt(deviceId, date),
             totalCheckedDays = container.checkInService.totalCheckedDays(deviceId),
+            peerStatus = peerStatus,
+            peerDataUpdatedAt = container.settings.lastImportGeneratedAtEpochMillis?.let {
+                Instant.ofEpochMilli(it).atZone(zone)
+                    .format(DateTimeFormatter.ofPattern("MM-dd HH:mm"))
+            },
+            message = _state.value.message,
         )
     }
 

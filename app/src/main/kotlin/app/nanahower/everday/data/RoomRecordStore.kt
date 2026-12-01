@@ -22,7 +22,7 @@ class RoomRecordStore(private val dao: RecordDao) : RecordStore {
         dao.find(user, date.toString())?.toRecord()
 
     /** 导入数据包时批量写入。 */
-    fun upsertAll(records: List<Record>) {
+    override fun upsertAll(records: List<Record>) {
         dao.upsertAll(records.map { it.toEntity() })
     }
 }

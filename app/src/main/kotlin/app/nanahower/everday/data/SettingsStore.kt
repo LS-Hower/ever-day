@@ -36,11 +36,17 @@ class SettingsStore(context: Context) {
         get() = prefs.getLong(KEY_LAST_EXPORT, 0L).takeIf { it > 0L }
         set(value) = prefs.edit().putLong(KEY_LAST_EXPORT, value ?: 0L).apply()
 
+    /** 上次成功导入的数据包生成时间，用于提示“导入了更旧的包”。 */
+    var lastImportGeneratedAtEpochMillis: Long?
+        get() = prefs.getLong(KEY_LAST_IMPORT, 0L).takeIf { it > 0L }
+        set(value) = prefs.edit().putLong(KEY_LAST_IMPORT, value ?: 0L).apply()
+
     private companion object {
         const val PREFS_NAME = "ever-day-settings"
         const val KEY_DEVICE_ID = "device_id"
         const val KEY_PEER_DEVICE_ID = "peer_device_id"
         const val KEY_RESET_OFFSET = "reset_offset_minutes"
         const val KEY_LAST_EXPORT = "last_export_at"
+        const val KEY_LAST_IMPORT = "last_import_at"
     }
 }
