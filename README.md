@@ -11,6 +11,7 @@
 | [`docs/requirements.md`](docs/requirements.md) | 需求说明（定稿 v1.3）：功能、时间口径、数据模型、首版范围 |
 | [`docs/data-package.md`](docs/data-package.md) | 数据包格式规范 v1：两机交换格式、合并算法、兼容规则、一致性测试 |
 | [`docs/architecture.md`](docs/architecture.md) | 工程结构：模块划分、算法版本策略、构建环境与命令 |
+| [`docs/release.md`](docs/release.md) | 真机测试指南：签名、安装、验收清单、已知限制 |
 | [`docs/schema/data-package-v1.schema.json`](docs/schema/data-package-v1.schema.json) | 上述格式的 JSON Schema（draft 2020-12） |
 | [`docs/schema/example-package.json`](docs/schema/example-package.json) | 示例数据包 |
 | [`docs/requirements-raw.md`](docs/requirements-raw.md) | 原始想法留档，不再修改，仅供追溯 |
