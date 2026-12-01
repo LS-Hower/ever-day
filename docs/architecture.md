@@ -1,0 +1,72 @@
+# 工程结构
+
+> 配套：[`requirements.md`](./requirements.md)（需求）、[`data-package.md`](./data-package.md)（数据包规范）
+
+## 模块
+
+```
+ever-day/
+├─ core/     纯 JVM 模块：领域逻辑，无任何 Android 依赖，可脱离模拟器测试
+└─ app/      Android 应用：Compose UI，依赖 :core
+```
+
+依赖方向严格单向：`app → core`。`core` 不得反过来引用 Android API，否则单元测试就跑不起来。
+
+### core 里有什么
+
+| 文件 | 职责 |
+|-|-|
+| `DayWindow.kt` | 归属日期计算：`[d 00:00+offset, d+1 00:00+offset)` |
+| `Seed.kt` | 相对日期数种子、splitmix64 哈希与确定性随机数 |
+| `Record.kt` / `DataPackage.kt` | 记录与数据包的数据模型 |
+| `PackageCodec.kt` | 数据包编解码与硬校验（规范 §7.1），以及用于比较的规范序列化 |
+| `RecordMerge.kt` | 导入合并：并集、取较早时刻、幂等 |
+| `StreakV1.kt` | 断连缓降 v1（打卡记录值） |
+| `ArtImageV1.kt` | 每日图片 v1：抽象画，返回 ARGB 像素数组 |
+| `QuotePickerV1.kt` | 每日一句话 v1：按种子抽取 |
+
+### 算法版本策略
+
+算法类以版本号为后缀（`StreakV1`、`ArtImageV1`、`QuotePickerV1`），各自持有 `const val VERSION`。
+新增版本 = 新加一个 `*V2` 类，旧类保留且不修改；选择哪个版本由调用方决定。这与需求 §5.4「旧版本永久保留」对应。
+
+图片生成返回 `IntArray` 而不是 `Bitmap`，正是为了让它能在纯 JVM 测试里验证「同一种子逐像素一致」。Android 侧再把它转成 `Bitmap`。
+
+## 数据流
+
+```
+打卡 ──► 本地记录 ──► 导出 .everday ──► 任意渠道 ──► 对方导入 ──► 合并（取并集，冲突取较早）
+```
+
+## 构建环境
+
+| 项 | 值 | 说明 |
+|-|-|-|
+| JDK | 17（Microsoft OpenJDK） | AGP 8.6 要求 17–21；`:core` 与 `:app` 的字节码目标都是 17，Android 侧才能消费 |
+| Gradle | 8.7（wrapper 已提交） | |
+| AGP | 8.6.0 | |
+| Kotlin | 1.9.0 / Compose 编译器 1.5.0 | 两者必须版本配对 |
+| compileSdk / minSdk | 34 / 26 | `java.time` 需要 API 26+ |
+| SDK 路径 | `local.properties` 的 `sdk.dir` | 不入版本库 |
+
+调试签名用 `keystore/debug.keystore`（本地生成，已加入 `.gitignore`）。没有它 `assembleDebug` 会因无法写入用户目录的默认调试密钥库而失败。
+
+## 常用命令
+
+```bash
+./gradlew :core:test           # 纯 JVM 单元测试，不需要模拟器
+./gradlew :app:assembleDebug   # 产出 app/build/outputs/apk/debug/app-debug.apk
+```
+
+在沙箱/无人值守环境里构建时，注意两点：
+
+- `GRADLE_USER_HOME` 需要指向可写目录（本机用的是 `.gradle-user/`，已 gitignore）；
+- Kotlin 编译守护进程无法创建 IPC 对象，已在 `gradle.properties` 里设置 `kotlin.compiler.execution.strategy=in-process`，并关闭文件监听。
+
+## 尚未实现
+
+- 本地持久化（Room）与设置项存储；
+- 配对二维码与身份包；
+- 数据包导出/导入的 UI（SAF）与权限提示；
+- 每日图片在界面上的渲染（目前只渲染一句话与种子）；
+- 历史页、主题色切换、通知。
