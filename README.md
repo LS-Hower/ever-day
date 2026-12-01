@@ -26,6 +26,7 @@
 需要 JDK 17 与 Android SDK（`local.properties` 里写 `sdk.dir`）。
 
 ```bash
-./gradlew :core:test           # 纯 JVM 单元测试，无需模拟器
-./gradlew :app:assembleDebug   # app/build/outputs/apk/debug/app-debug.apk
+./gradlew :core:test              # 纯 JVM 单元测试，无需模拟器
+./gradlew :app:testDebugUnitTest  # Robolectric：Room 与设置的持久化测试
+./gradlew :app:assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
 ```

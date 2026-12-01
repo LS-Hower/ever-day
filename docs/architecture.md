@@ -7,10 +7,12 @@
 ```
 ever-day/
 ├─ core/     纯 JVM 模块：领域逻辑，无任何 Android 依赖，可脱离模拟器测试
-└─ app/      Android 应用：Compose UI，依赖 :core
+└─ app/      Android 应用：Compose UI + Room 持久化，依赖 :core
 ```
 
 依赖方向严格单向：`app → core`。`core` 不得反过来引用 Android API，否则单元测试就跑不起来。
+
+持久化通过 `core` 里的 `RecordStore` 接口反转：`core` 只定义契约与打卡逻辑（`CheckInService`），`app` 提供 Room 实现（`RoomRecordStore`）。这样打卡规则可以用内存实现做纯 JVM 测试，Room 的映射另有 Robolectric 测试。
 
 ### core 里有什么
 
@@ -24,6 +26,20 @@ ever-day/
 | `StreakV1.kt` | 断连缓降 v1（打卡记录值） |
 | `ArtImageV1.kt` | 每日图片 v1：抽象画，返回 ARGB 像素数组 |
 | `QuotePickerV1.kt` | 每日一句话 v1：按种子抽取 |
+| `RecordStore.kt` | 存储契约 + 内存实现（测试用） |
+| `CheckInService.kt` | 打卡写入（幂等）、打卡记录值查询 |
+
+### app 里有什么
+
+| 文件 | 职责 |
+|-|-|
+| `data/RecordEntity.kt` | Room 实体，主键 `(user, date)`，以及到 `Record` 的映射 |
+| `data/RecordDao.kt` | 阻塞式 DAO（调用方负责切到 IO 线程） |
+| `data/EverDayDatabase.kt` | Room 数据库，导出 schema 到 `app/schemas/` |
+| `data/RoomRecordStore.kt` | `RecordStore` 的 Room 实现 |
+| `data/SettingsStore.kt` | SharedPreferences：设备标识、重置偏移、对方设备标识 |
+| `AppContainer.kt` | 手写依赖容器，无 DI 框架 |
+| `ui/TodayViewModel.kt` | 今日页状态：归属日期、种子、打卡状态、打卡记录值 |
 
 ### 算法版本策略
 
@@ -46,6 +62,8 @@ ever-day/
 | Gradle | 8.7（wrapper 已提交） | |
 | AGP | 8.6.0 | |
 | Kotlin | 1.9.0 / Compose 编译器 1.5.0 | 两者必须版本配对 |
+| KSP | 1.9.0-1.0.13 | Room 注解处理，版本必须与 Kotlin 一致 |
+| Room | 2.6.1 | schema 导出到 `app/schemas/`，需提交 |
 | compileSdk / minSdk | 34 / 26 | `java.time` 需要 API 26+ |
 | SDK 路径 | `local.properties` 的 `sdk.dir` | 不入版本库 |
 
@@ -54,19 +72,20 @@ ever-day/
 ## 常用命令
 
 ```bash
-./gradlew :core:test           # 纯 JVM 单元测试，不需要模拟器
-./gradlew :app:assembleDebug   # 产出 app/build/outputs/apk/debug/app-debug.apk
+./gradlew :core:test              # 纯 JVM 单元测试，不需要模拟器
+./gradlew :app:testDebugUnitTest  # Robolectric：Room + Settings 持久化
+./gradlew :app:assembleDebug      # 产出 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-在沙箱/无人值守环境里构建时，注意两点：
+在沙箱/无人值守环境里构建时，注意三点：
 
 - `GRADLE_USER_HOME` 需要指向可写目录（本机用的是 `.gradle-user/`，已 gitignore）；
-- Kotlin 编译守护进程无法创建 IPC 对象，已在 `gradle.properties` 里设置 `kotlin.compiler.execution.strategy=in-process`，并关闭文件监听。
+- Kotlin 编译守护进程无法创建 IPC 对象，已在 `gradle.properties` 里设置 `kotlin.compiler.execution.strategy=in-process`，并关闭文件监听；
+- Robolectric 需要一个可写的 `user.home` 来放下载锁和 android-all 缓存，`app/build.gradle.kts` 已把它指向 `build/test-home/`（首次运行会下载约 150 MB 的 android-all jar）。
 
 ## 尚未实现
 
-- 本地持久化（Room）与设置项存储；
 - 配对二维码与身份包；
 - 数据包导出/导入的 UI（SAF）与权限提示；
 - 每日图片在界面上的渲染（目前只渲染一句话与种子）；
-- 历史页、主题色切换、通知。
+- 历史页、主题色切换、重置时间的设置界面、通知。
