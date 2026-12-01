@@ -95,7 +95,11 @@ ever-day/
 
 ## 图片渲染
 
-[`ArtImageRenderer`](../app/src/main/kotlin/app/nanahower/everday/ui/ArtImageRenderer.kt) 固定以 1024×1024 生成，再交给 Compose 缩放显示。**不能**按屏幕尺寸生成——算法里的噪点依赖像素坐标，尺寸一变换，两台设备的图片就不一致了。结果按种子缓存在内存里（最多 3 张，约 12 MB）。
+`ArtImageV1` 生成几何抽象画：有限色板（背景、主色、强调色、暗色）+ 圆/环/方块/楔形等实心形状，边缘柔化约 2.5‰，再叠加轻微噪点。样例见 [`README`](../README.md) 与 `docs/samples/`，由 `ArtImageSampleTest` 导出。
+
+**v1 尚未发布**，因此在首个正式版本发布前仍可调整；一旦发布就按需求 §5.4 冻结，改动必须新增 `ArtImageV2`。
+
+[`ArtImageRenderer`](../app/src/main/kotlin/app/nanahower/everday/ui/ArtImageRenderer.kt) 固定以 1024×1024 生成，再交给 Compose 缩放显示。**不能**按屏幕尺寸生成——噪点依赖像素坐标，尺寸一变换，两台设备的图片就不一致了。结果按种子缓存在内存里（最多 3 张，约 12 MB）。
 
 ## 历史页
 

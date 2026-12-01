@@ -21,6 +21,16 @@
 - 每日图片与一句话由“相对日期数”作为种子确定性生成，两台设备结果逐像素一致。
 - 断连不清零，按 `2^(n-1)` 衰减（“打卡记录值”）。
 
+## 每日图片长这样
+
+同一天在任何设备上都会生成同一张图（尺寸固定 1024×1024，显示时再缩放）：
+
+| 2026-12-10（种子 −6） | 2027-01-15（种子 30） |
+|-|-|
+| ![](docs/samples/art-2026-12-10.png) | ![](docs/samples/art-2027-01-15.png) |
+
+生成算法见 [`docs/architecture.md`](docs/architecture.md)，样例由 `:core` 的 `ArtImageSampleTest` 导出。
+
 ## 构建
 
 需要 JDK 17 与 Android SDK（`local.properties` 里写 `sdk.dir`）。
