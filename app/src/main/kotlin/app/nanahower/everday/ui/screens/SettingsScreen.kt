@@ -38,6 +38,7 @@ fun SettingsScreen(
     onResetOffsetChange: (Int) -> Unit,
     onThemeChange: (Int) -> Unit,
     onUnpair: () -> Unit,
+    onOpenPairing: () -> Unit,
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -114,8 +115,13 @@ fun SettingsScreen(
             SectionTitle("设备")
             InfoRow("我的设备标识", state.deviceId)
             InfoRow("对方", state.peerDeviceId ?: "还没配对")
-            if (state.peerDeviceId != null) {
-                TextButton(onClick = onUnpair) { Text("解除配对") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onOpenPairing) {
+                    Text(if (state.peerDeviceId == null) "去配对" else "重新配对")
+                }
+                if (state.peerDeviceId != null) {
+                    TextButton(onClick = onUnpair) { Text("解除配对") }
+                }
             }
 
             Spacer(Modifier.height(16.dp))

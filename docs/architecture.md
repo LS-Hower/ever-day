@@ -47,7 +47,9 @@ ever-day/
 | `ui/TodayViewModel.kt` | 今日页状态：归属日期、种子、打卡状态、打卡记录值、对方状态、图片、导入导出结果 |
 | `ui/HistoryViewModel.kt` | 历史页状态：任意一天的打卡情况、当日打卡记录值、图片与一句话 |
 | `ui/SettingsViewModel.kt` | 设置页状态：重置时间（含待生效值）、主题、设备、导入导出时间 |
-| `ui/screens/` | 三个页面：`TodayScreen`、`HistoryScreen`、`SettingsScreen`，以及共用的图片与日期格式 |
+| `ui/PairingViewModel.kt` | 配对页状态：本机配对码、二维码、对方设备标识 |
+| `ui/QrCode.kt` | 用 zxing 把配对身份编码成二维码位图 |
+| `ui/screens/` | 四个页面：`TodayScreen`、`HistoryScreen`、`SettingsScreen`、`PairingScreen`，以及共用的图片与日期格式 |
 
 ### 算法版本策略
 
@@ -93,8 +95,19 @@ ever-day/
 
 ## 尚未实现
 
-- 配对二维码与身份包（目前对方设备标识来自第一个导入的数据包，设置页可以解除配对）；
 - 通知提醒。
+- 扫码配对的**真机验证**：本环境没有相机也没有模拟器，只做到编译通过与“二维码能被 zxing 自己解码回来”的测试。
+
+## 配对
+
+两种入口，走同一段逻辑（`PairingViewModel.pairWith`）：
+
+1. **扫码**：本机显示由 `PairingIdentityCodec` 生成的二维码（zxing 生成位图），对方用 `zxing-android-embedded` 的扫描界面读回同一段文本。
+2. **身份包**：把同一段文本导出成小的 `.json` 文件交换，作为没有相机或扫码失败时的退路。
+
+配对身份是一段 140 字上下的 JSON（`format/formatVersion/deviceId/appVersion/createdAt`），只包含设备标识，不含任何个人信息。`deviceId` 与 `user` 字段的对应关系见 [`data-package.md`](./data-package.md) §5。
+
+配对是**双向**的：A 显示、B 扫描只让 B 认识 A；要让 A 也认识 B，需要反向再扫一次（或用身份包反向交换）。界面文案明确写了这一点。
 
 ## 重置时间的生效规则
 
