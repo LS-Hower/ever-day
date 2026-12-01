@@ -51,7 +51,8 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
     fun refresh() {
         viewModelScope.launch(Dispatchers.IO) {
             val next = readState()
-            _state.value = next
+            // 同一天的图片已经在内存里时不要清空，避免刷新时闪一下空白。
+            _state.value = next.copy(image = _state.value.image.takeIf { _state.value.seed == next.seed })
             loadImage(next.seed)
         }
     }

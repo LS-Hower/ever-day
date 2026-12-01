@@ -37,6 +37,7 @@ fun SettingsScreen(
     state: SettingsUiState,
     onBack: () -> Unit,
     onResetOffsetChange: (Int) -> Unit,
+    onCancelPendingReset: () -> Unit,
     onThemeChange: (Int) -> Unit,
     onUnpair: () -> Unit,
     onOpenPairing: () -> Unit,
@@ -83,11 +84,18 @@ fun SettingsScreen(
             )
             state.pendingResetOffsetMinutes?.let { pending ->
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "已预约：${pending / 60} 小时，将于 ${state.pendingEffectiveFrom} 生效",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "已预约：${pending / 60} 小时，将于 ${state.pendingEffectiveFrom} 生效",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    TextButton(onClick = onCancelPendingReset) { Text("取消预约") }
+                }
             }
 
             Spacer(Modifier.height(24.dp))

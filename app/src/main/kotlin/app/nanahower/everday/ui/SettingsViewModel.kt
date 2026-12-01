@@ -99,6 +99,21 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         _state.value = _state.value.copy(themeIndex = safe)
     }
 
+    /** 取消尚未生效的重置时间预约，当前生效值不变。 */
+    fun cancelPendingReset() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val settings = container.settings
+            if (settings.pendingResetOffsetMinutes == null) {
+                _state.value = readState().copy(message = "没有待生效的预约")
+                return@launch
+            }
+            settings.pendingResetOffsetMinutes = null
+            settings.pendingResetOffsetEffectiveFromMillis = null
+            _state.value = readState().copy(message = "已取消重置时间的预约")
+            rescheduleReminders()
+        }
+    }
+
     fun unpair() {
         container.settings.peerDeviceId = null
         _state.value = readState().copy(message = "已解除配对，历史记录仍保留在本机")

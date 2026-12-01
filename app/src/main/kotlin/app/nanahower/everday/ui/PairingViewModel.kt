@@ -116,6 +116,18 @@ class PairingViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    /** 从相册里的截图识别配对码。 */
+    fun pairFromImage(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val text = runCatching { QrDecoder.decode(container.applicationContext, uri) }.getOrNull()
+            if (text.isNullOrBlank()) {
+                _state.value = _state.value.copy(message = "这张图片里没有找到配对码")
+                return@launch
+            }
+            pairWith(text)
+        }
+    }
+
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =

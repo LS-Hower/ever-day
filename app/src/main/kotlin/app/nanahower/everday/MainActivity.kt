@@ -10,17 +10,22 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModelProvider
@@ -31,6 +36,7 @@ import app.nanahower.everday.ui.EverDayTheme
 import app.nanahower.everday.ui.HistoryViewModel
 import app.nanahower.everday.ui.PairingViewModel
 import app.nanahower.everday.ui.SettingsViewModel
+import app.nanahower.everday.ui.ThemeOptions
 import app.nanahower.everday.ui.TodayViewModel
 import app.nanahower.everday.ui.screens.HistoryScreen
 import app.nanahower.everday.ui.screens.PairingScreen
@@ -84,6 +90,10 @@ class MainActivity : ComponentActivity() {
                 pairingViewModel.pairWith(result.contents)
             }
 
+            val galleryQrLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.PickVisualMedia(),
+            ) { uri -> uri?.let(pairingViewModel::pairFromImage) }
+
             val notificationPermissionLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.RequestPermission(),
             ) { granted ->
@@ -102,6 +112,14 @@ class MainActivity : ComponentActivity() {
             }
 
             EverDayTheme(themeIndex = settings.themeIndex) {
+                // 状态栏跟着主题色走；启动主题里的绿色只在冷启动瞬间出现。
+                val primary = ThemeOptions.getOrElse(settings.themeIndex) { ThemeOptions.first() }.primary
+                val rootView = LocalView.current
+                SideEffect {
+                    window.statusBarColor = primary.toArgb()
+                    WindowCompat.getInsetsController(window, rootView).isAppearanceLightStatusBars = false
+                }
+
                 var screen by rememberSaveable { mutableStateOf(Screen.TODAY) }
 
                 when (screen) {
@@ -134,6 +152,7 @@ class MainActivity : ComponentActivity() {
                                 todayViewModel.refresh()
                             },
                             onResetOffsetChange = settingsViewModel::setResetOffsetHours,
+                            onCancelPendingReset = settingsViewModel::cancelPendingReset,
                             onThemeChange = settingsViewModel::setTheme,
                             onUnpair = settingsViewModel::unpair,
                             onOpenPairing = { screen = Screen.PAIRING },
@@ -161,6 +180,11 @@ class MainActivity : ComponentActivity() {
                                 setOrientationLocked(false)
                             }
                             scanLauncher.launch(options)
+                        },
+                        onPickFromGallery = {
+                            galleryQrLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                            )
                         },
                         onExportIdentity = {
                             identityExportLauncher.launch("ever-day-identity-${pairing.deviceId}.json")

@@ -48,22 +48,29 @@ class HistoryViewModel(private val container: AppContainer) : ViewModel() {
 
     fun backToToday() = show(LocalDate.now())
 
+    /**
+     * 读库与渲染图片放在**同一个**协程里顺序执行。
+     *
+     * 早先两者并发，渲染先完成写入了图片，随后读库结果（image 为 null）把状态整个覆盖，
+     * 缓存过的图片因此会变成空白——这正是“看过的图片回来再看就空白”的原因。
+     * 现在只有这一个协程写状态，且每次都带上图片。
+     */
     fun show(date: LocalDate) {
         val token = requestToken.incrementAndGet()
         _state.value = _state.value.copy(date = date, loading = true)
 
         viewModelScope.launch(Dispatchers.IO) {
             val detail = readDetail(date)
-            if (token == requestToken.get()) {
-                _state.value = detail
-            }
-        }
+            if (token != requestToken.get()) return@launch
 
-        viewModelScope.launch(Dispatchers.Default) {
-            val image = ArtImageRenderer.render(Seed.relativeDay(date))
-            if (token == requestToken.get()) {
-                _state.value = _state.value.copy(image = image)
-            }
+            // 先出文字，图片正在渲染时保持占位。
+            _state.value = detail
+            if (token != requestToken.get()) return@launch
+
+            val image = ArtImageRenderer.render(detail.seed)
+            if (token != requestToken.get()) return@launch
+
+            _state.value = _state.value.copy(image = image)
         }
     }
 

@@ -80,6 +80,20 @@ class SettingsStoreTest {
     }
 
     @Test
+    fun `clearing the pending offset keeps the current one`() {
+        val settings = SettingsStore(context)
+        settings.resetOffsetMinutes = 480
+        settings.pendingResetOffsetMinutes = 600
+        settings.pendingResetOffsetEffectiveFromMillis = 1_000L
+
+        settings.pendingResetOffsetMinutes = null
+        settings.pendingResetOffsetEffectiveFromMillis = null
+
+        assertEquals(480, settings.effectiveResetOffsetMinutes(2_000L))
+        assertNull(settings.pendingResetOffsetMinutes)
+    }
+
+    @Test
     fun `reminder settings have sensible defaults`() {
         val settings = SettingsStore(context)
 

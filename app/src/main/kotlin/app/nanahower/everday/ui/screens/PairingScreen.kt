@@ -34,6 +34,7 @@ fun PairingScreen(
     state: PairingUiState,
     onBack: () -> Unit,
     onScan: () -> Unit,
+    onPickFromGallery: () -> Unit,
     onExportIdentity: () -> Unit,
     onImportIdentity: () -> Unit,
     onUnpair: () -> Unit,
@@ -93,6 +94,10 @@ fun PairingScreen(
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = onScan) { Text("扫描对方") }
+                OutlinedButton(onClick = onPickFromGallery) { Text("从相册选择") }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = onExportIdentity) { Text("导出身份包") }
                 OutlinedButton(onClick = onImportIdentity) { Text("导入身份包") }
             }
