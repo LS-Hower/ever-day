@@ -31,6 +31,7 @@ data class TodayUiState(
     val totalCheckedDays: Int = 0,
     val peerStatus: String = "对方：还没配对",
     val peerDataUpdatedAt: String? = null,
+    val image: androidx.compose.ui.graphics.ImageBitmap? = null,
     val message: String? = null,
 )
 
@@ -47,7 +48,9 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
 
     fun refresh() {
         viewModelScope.launch(Dispatchers.IO) {
-            _state.value = readState()
+            val next = readState()
+            _state.value = next
+            loadImage(next.seed)
         }
     }
 
@@ -64,7 +67,9 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
                     tzOffsetMinutes = offsetMinutes,
                     resetOffsetMinutes = container.settings.resetOffsetMinutes,
                 )
-                _state.value = readState()
+                val next = readState()
+                _state.value = next
+                loadImage(next.seed)
             } finally {
                 inFlight.set(false)
             }
@@ -173,14 +178,17 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
             TodayViewModel(container) as T
     }
 
+    private fun loadImage(seed: Long) {
+        viewModelScope.launch(Dispatchers.Default) {
+            val image = ArtImageRenderer.render(seed)
+            if (_state.value.seed == seed) {
+                _state.value = _state.value.copy(image = image)
+            }
+        }
+    }
+
     private companion object {
         // 文案库在实现每日一句话 v1 时替换为真正的预置库（按版本冻结）。
-        val placeholders = listOf(
-            "把今天过成值得记住的一天。",
-            "慢一点也没关系。",
-            "连续不是天赋，是选择。",
-            "今天也在这里。",
-            "小事做久了，就成了自己的形状。",
-        )
+        val placeholders = PlaceholderQuotes.all
     }
 }

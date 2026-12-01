@@ -40,8 +40,11 @@ ever-day/
 | `data/RoomRecordStore.kt` | `RecordStore` 的 Room 实现 |
 | `data/SettingsStore.kt` | SharedPreferences：设备标识、重置偏移、对方设备标识、导入导出时间 |
 | `data/PackageFileIo.kt` | 通过 `contentResolver` 读写 `.everday` 文件 |
+| `ui/ArtImageRenderer.kt` | 把像素数组渲染成 `ImageBitmap`；固定 1024 尺寸并按种子缓存 |
+| `ui/Quotes.kt` | 占位文案库（按版本冻结后才会成为 quote v1 的数据） |
 | `AppContainer.kt` | 手写依赖容器，无 DI 框架 |
-| `ui/TodayViewModel.kt` | 今日页状态：归属日期、种子、打卡状态、打卡记录值、对方状态、导入导出结果 |
+| `ui/TodayViewModel.kt` | 今日页状态：归属日期、种子、打卡状态、打卡记录值、对方状态、图片、导入导出结果 |
+| `ui/HistoryViewModel.kt` | 历史页状态：任意一天的打卡情况、当日打卡记录值、图片与一句话 |
 
 ### 算法版本策略
 
@@ -87,9 +90,16 @@ ever-day/
 
 ## 尚未实现
 
-- 配对二维码与身份包（目前对方设备标识只能手工写入，界面尚未提供配对入口）；
-- 每日图片在界面上的渲染（目前只渲染一句话与种子）；
-- 历史页、主题色切换、重置时间的设置界面、通知。
+- 配对二维码与身份包（目前对方设备标识来自第一个导入的数据包）；
+- 主题色切换、重置时间的设置界面、通知。
+
+## 图片渲染
+
+[`ArtImageRenderer`](../app/src/main/kotlin/app/nanahower/everday/ui/ArtImageRenderer.kt) 固定以 1024×1024 生成，再交给 Compose 缩放显示。**不能**按屏幕尺寸生成——算法里的噪点依赖像素坐标，尺寸一变换，两台设备的图片就不一致了。结果按种子缓存在内存里（最多 3 张，约 12 MB）。
+
+## 历史页
+
+左右翻页浏览任意一天：图片、一句话、双方打卡情况、当日结算的打卡记录值。未来日期没有打卡记录，但图片与一句话照常显示（两者对任意日期都是确定的）。快速翻页时用请求令牌丢弃过期结果，避免旧日期覆盖新日期。
 
 ## 导入导出的当前行为
 
