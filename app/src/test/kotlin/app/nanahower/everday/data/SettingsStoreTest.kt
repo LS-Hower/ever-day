@@ -51,6 +51,20 @@ class SettingsStoreTest {
     }
 
     @Test
+    fun `device id can be adopted from a backup`() {
+        val settings = SettingsStore(context)
+        val original = settings.deviceId
+
+        assertEquals(true, settings.adoptDeviceId("olddevice001"))
+        assertEquals("olddevice001", SettingsStore(context).deviceId)
+
+        // 非法值被拒绝，且不会把手上的 id 弄坏
+        assertEquals(false, settings.adoptDeviceId("BAD ID!"))
+        assertEquals("olddevice001", settings.deviceId)
+        assertEquals(true, original.isNotEmpty())
+    }
+
+    @Test
     fun `image source defaults to the abstract one`() {
         val settings = SettingsStore(context)
 

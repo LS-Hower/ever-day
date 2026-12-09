@@ -158,16 +158,24 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
             runCatching {
                 val text = PackageFileIo.read(container.applicationContext, uri)
                 val pkg = PackageCodec.decode(text)
+                // 导入前判断是不是“全新设备”：只有全新设备才继承备份里的身份。
+                val wasEmpty = container.recordStore.all().isEmpty()
+
                 val previous = container.settings.lastImportGeneratedAtEpochMillis
                     ?.let { Instant.ofEpochMilli(it) }
                 val report = container.packageTransfer.import(pkg, previous)
                 container.settings.lastImportGeneratedAtEpochMillis = pkg.generatedAt.toEpochMilli()
 
+                val adopted = wasEmpty &&
+                    pkg.deviceId != container.settings.deviceId &&
+                    container.settings.adoptDeviceId(pkg.deviceId)
+
                 val summary = report.summary()
-                if (report.warnings.isEmpty()) {
-                    summary
-                } else {
-                    summary + "；" + report.warnings.joinToString("；")
+                when {
+                    report.warnings.isEmpty() && !adopted -> summary
+                    report.warnings.isEmpty() -> "$summary；已继承备份里的设备标识"
+                    adopted -> "$summary；已继承备份里的设备标识；" + report.warnings.joinToString("；")
+                    else -> summary + "；" + report.warnings.joinToString("；")
                 }
             }.onSuccess { message ->
                 val next = readState()

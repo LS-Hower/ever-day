@@ -15,13 +15,28 @@ class SettingsStore(context: Context) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     /** 本机设备标识，首次使用时生成并永久保存。 */
-    val deviceId: String
+    var deviceId: String
         get() {
             prefs.getString(KEY_DEVICE_ID, null)?.let { return it }
             val generated = UUID.randomUUID().toString().replace("-", "").take(12)
             prefs.edit().putString(KEY_DEVICE_ID, generated).apply()
             return generated
         }
+        private set(value) {
+            prefs.edit().putString(KEY_DEVICE_ID, value).apply()
+        }
+
+    /**
+     * 换机恢复时继承备份里的设备标识。
+     *
+     * 记录以 `deviceId` 归属，如果新机继续用自己的新 id，导入回来的历史就会“看不见”。
+     * 只有在 [deviceId] 合法时才接受；非法输入直接忽略。
+     */
+    fun adoptDeviceId(id: String): Boolean {
+        if (!id.matches(DEVICE_ID_PATTERN)) return false
+        deviceId = id
+        return true
+    }
 
     /** 当前生效的自定义重置偏移，单位分钟，范围 [0, 1439]（需求 §5.3）。 */
     var resetOffsetMinutes: Int
@@ -82,5 +97,7 @@ class SettingsStore(context: Context) {
         const val KEY_IMAGE_SOURCE = "image_source_id"
         const val KEY_LAST_EXPORT = "last_export_at"
         const val KEY_LAST_IMPORT = "last_import_at"
+
+        val DEVICE_ID_PATTERN = Regex("^[a-z0-9-]{6,32}$")
     }
 }
