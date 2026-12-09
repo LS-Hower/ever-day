@@ -7,10 +7,11 @@ import androidx.lifecycle.viewModelScope
 import app.nanahower.everday.AppContainer
 import app.nanahower.everday.core.BackupReminder
 import app.nanahower.everday.core.CheckInOutcome
-import app.nanahower.everday.core.DayWindow
+import app.nanahower.everday.core.CheckInWindow
 import app.nanahower.everday.core.PackageCodec
 import app.nanahower.everday.core.QuotePickerV1
 import app.nanahower.everday.core.Seed
+import app.nanahower.everday.core.WindowState
 import app.nanahower.everday.data.PackageFileIo
 import app.nanahower.everday.share.GallerySaver
 import app.nanahower.everday.share.ShareCard
@@ -35,8 +36,13 @@ data class TodayUiState(
     val totalCheckedDays: Int = 0,
     /** 所有已启用的图源及其当日图片，顺序即设置里的顺序。 */
     val images: List<SourceImage> = emptyList(),
-    /** 可以补签的日期（通常是昨天）；null 表示没有可补签的日子。 */
-    val backfillDate: LocalDate? = null,
+    /** 今天这一天的窗口状态。 */
+    val windowState: WindowState = WindowState.Open,
+    /** 今天窗口的起止时刻，用于界面提示。 */
+    val windowStartLabel: String = "",
+    val windowEndLabel: String = "",
+    /** 仍然开放、尚未打卡的过去日期（可补签），从近到远。 */
+    val backfills: List<LocalDate> = emptyList(),
     val exportReminder: String? = null,
     val message: String? = null,
 )
@@ -77,8 +83,8 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
         )
     }
 
-    /** [target] 为空表示给当天打卡，否则是补签。 */
-    fun checkIn(target: LocalDate? = null) {
+    /** [target] 为要打卡的归属日期：今天，或某个仍开放的过去日期（补签）。 */
+    fun checkIn(target: LocalDate) {
         if (!inFlight.compareAndSet(false, true)) return
 
         viewModelScope.launch(Dispatchers.IO) {
@@ -86,13 +92,13 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
                 val now = Instant.now()
                 val zone = ZoneId.systemDefault()
                 val offsetMinutes = now.atZone(zone).offset.totalSeconds / 60
-                val resetOffsetMinutes = container.settings.effectiveResetOffsetMinutes(now.toEpochMilli())
 
                 val outcome = container.checkInService.checkIn(
                     user = container.settings.deviceId,
                     now = now,
                     tzOffsetMinutes = offsetMinutes,
-                    resetOffsetMinutes = resetOffsetMinutes,
+                    startDelayHours = container.settings.startDelayHours,
+                    endDelayHours = container.settings.endDelayHours,
                     targetDate = target,
                 )
 
@@ -103,7 +109,7 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
                             if (outcome.backfilled) "已补签 ${outcome.record.date}" else null
                         is CheckInOutcome.AlreadyChecked ->
                             if (outcome.backfilled) "这一天已经打过卡了" else null
-                        CheckInOutcome.Closed -> "这一天已经截止，不能补签了"
+                        CheckInOutcome.Closed -> "这一天不在打卡时间内"
                     },
                 )
                 loadImages(next.date)
@@ -208,23 +214,31 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
         val now = Instant.now()
         val zone = ZoneId.systemDefault()
         val offsetMinutes = now.atZone(zone).offset.totalSeconds / 60
-        val resetOffsetMinutes = container.settings.effectiveResetOffsetMinutes(now.toEpochMilli())
+        val startDelay = container.settings.startDelayHours
+        val endDelay = container.settings.endDelayHours
         val deviceId = container.settings.deviceId
 
-        val date = DayWindow.attributionDate(now, offsetMinutes, resetOffsetMinutes)
-        val record = container.checkInService.recordOf(deviceId, date)
+        val today = LocalDate.now(zone)
+        val record = container.checkInService.recordOf(deviceId, today)
         val totalCheckedDays = container.checkInService.totalCheckedDays(deviceId)
         val enabled = container.imageSources.resolveEnabled(container.settings.enabledImageSourceIds)
 
+        val startLabel = CheckInWindow.startOf(today, offsetMinutes, startDelay)
+            .atZone(zone)
+            .format(DateTimeFormatter.ofPattern("MM-dd HH:mm"))
+        val endLabel = CheckInWindow.endOf(today, offsetMinutes, endDelay)
+            .atZone(zone)
+            .format(DateTimeFormatter.ofPattern("MM-dd HH:mm"))
+
         return TodayUiState(
             loading = false,
-            date = date,
-            seed = Seed.relativeDay(date),
-            quote = QuotePickerV1.pick(Seed.relativeDay(date), PlaceholderQuotes.all),
+            date = today,
+            seed = Seed.relativeDay(today),
+            quote = QuotePickerV1.pick(Seed.relativeDay(today), PlaceholderQuotes.all),
             checkedAtLocal = record?.checkedAt
                 ?.atZone(zone)
                 ?.format(DateTimeFormatter.ofPattern("HH:mm")),
-            recordValue = container.checkInService.recordValueAt(deviceId, date),
+            recordValue = container.checkInService.recordValueAt(deviceId, today),
             totalCheckedDays = totalCheckedDays,
             images = enabled.map {
                 SourceImage(
@@ -233,11 +247,16 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
                     requiresNetwork = it.requiresNetwork,
                 )
             },
-            backfillDate = container.checkInService.backfillCandidate(
+            windowState = CheckInWindow.stateOf(today, now, offsetMinutes, startDelay, endDelay),
+            windowStartLabel = startLabel,
+            windowEndLabel = endLabel,
+            backfills = container.checkInService.backfillCandidates(
                 user = deviceId,
                 now = now,
                 tzOffsetMinutes = offsetMinutes,
-                resetOffsetMinutes = resetOffsetMinutes,
+                startDelayHours = startDelay,
+                endDelayHours = endDelay,
+                today = today,
             ),
             exportReminder = BackupReminder.message(
                 lastExportAt = container.settings.lastExportAtEpochMillis?.let { Instant.ofEpochMilli(it) },

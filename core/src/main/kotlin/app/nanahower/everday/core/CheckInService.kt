@@ -5,13 +5,12 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 /**
- * 打卡写入（需求 §4.1、§4.6 补签）与打卡记录值查询（需求 §5.2）。
+ * 打卡写入（需求 §4.1、§4.2）与打卡记录值查询（需求 §5.3）。
  *
  * 规则：
- * - 每个用户每个归属日期最多一条记录；
- * - 归属日期由 [DayWindow] 依据当时的时区与重置偏移计算；
- * - 补签：归属日期 d 的窗口结束后再延长 24 小时，因此第 n 天的打卡可以拖到第 n+1 天补齐；
- * - 不能为未来日期打卡；
+ * - 每个归属日期最多一条记录；
+ * - 只有落在 [CheckInWindow] 里的日期才能打卡；窗口可以重叠，所以同一天可能既能打今天、也能补昨天；
+ * - 不能给窗口还没开始的未来日期打卡；
  * - 时刻截断到秒，与数据包格式的精度一致。
  */
 class CheckInService(private val store: RecordStore) {
@@ -20,47 +19,55 @@ class CheckInService(private val store: RecordStore) {
         user: String,
         now: Instant,
         tzOffsetMinutes: Int,
-        resetOffsetMinutes: Int,
-        targetDate: LocalDate? = null,
+        startDelayHours: Int,
+        endDelayHours: Int,
+        targetDate: LocalDate,
     ): CheckInOutcome {
-        val currentDate = DayWindow.attributionDate(now, tzOffsetMinutes, resetOffsetMinutes)
-        val date = targetDate ?: currentDate
+        if (!CheckInWindow.isOpen(targetDate, now, tzOffsetMinutes, startDelayHours, endDelayHours)) {
+            return CheckInOutcome.Closed
+        }
 
-        if (date.isAfter(currentDate)) return CheckInOutcome.Closed
-        if (!DayWindow.isOpen(date, now, tzOffsetMinutes, resetOffsetMinutes)) return CheckInOutcome.Closed
-
-        val existing = store.find(user, date)
+        val existing = store.find(user, targetDate)
         if (existing != null) {
-            return CheckInOutcome.AlreadyChecked(existing, backfilled = date != currentDate)
+            return CheckInOutcome.AlreadyChecked(existing, backfilled = isBackfilled(existing, tzOffsetMinutes))
         }
 
         val record = Record(
             user = user,
-            date = date,
+            date = targetDate,
             checkedAt = now.truncatedTo(ChronoUnit.SECONDS),
             tzOffsetMinutes = tzOffsetMinutes,
-            resetOffsetMinutes = resetOffsetMinutes,
+            // 数据包 v1 里的字段就是“窗口起点相对当地 00:00 的偏移”，以分钟表示
+            resetOffsetMinutes = startDelayHours * 60,
         )
         store.upsert(record)
-        return CheckInOutcome.Recorded(record, backfilled = date != currentDate)
+        return CheckInOutcome.Recorded(record, backfilled = isBackfilled(record, tzOffsetMinutes))
     }
 
-    /**
-     * 可以补签的那一天；没有可补签的日期时返回 null。
-     *
-     * 只往前看一天：补签窗口本身就是正常窗口再延长 24 小时。
-     */
-    fun backfillCandidate(
+    /** 现状：可以补签的日期，从近到远。 */
+    fun backfillCandidates(
         user: String,
         now: Instant,
         tzOffsetMinutes: Int,
-        resetOffsetMinutes: Int,
-    ): LocalDate? {
-        val current = DayWindow.attributionDate(now, tzOffsetMinutes, resetOffsetMinutes)
-        val previous = current.minusDays(1)
+        startDelayHours: Int,
+        endDelayHours: Int,
+        today: LocalDate,
+    ): List<LocalDate> = CheckInWindow.openPastDates(
+        user = user,
+        now = now,
+        tzOffsetMinutes = tzOffsetMinutes,
+        startDelayHours = startDelayHours,
+        endDelayHours = endDelayHours,
+        today = today,
+        isChecked = { store.find(user, it) != null },
+    )
 
-        if (store.find(user, previous) != null) return null
-        return previous.takeIf { DayWindow.isOpen(it, now, tzOffsetMinutes, resetOffsetMinutes) }
+    /** 这条记录是不是“事后补的”：打卡时刻所在的日历日期晚于它的归属日期。 */
+    fun isBackfilled(record: Record, tzOffsetMinutes: Int = record.tzOffsetMinutes): Boolean {
+        val localDate = record.checkedAt
+            .atOffset(java.time.ZoneOffset.ofTotalSeconds(tzOffsetMinutes * 60))
+            .toLocalDate()
+        return localDate.isAfter(record.date)
     }
 
     fun recordOf(user: String, date: LocalDate): Record? = store.find(user, date)
@@ -80,9 +87,9 @@ sealed interface CheckInOutcome {
     /** 新写入了一条记录。 */
     data class Recorded(val record: Record, val backfilled: Boolean) : CheckInOutcome
 
-    /** 当天已有记录。 */
+    /** 该日期已有记录。 */
     data class AlreadyChecked(val record: Record, val backfilled: Boolean) : CheckInOutcome
 
-    /** 窗口已关闭，或目标日期在未来。 */
+    /** 窗口未开放或已关闭。 */
     data object Closed : CheckInOutcome
 }

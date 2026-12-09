@@ -88,8 +88,8 @@ class MainActivity : ComponentActivity() {
 
                         TodayScreen(
                             state = today,
-                            onCheckIn = { todayViewModel.checkIn() },
-                            onBackfill = { today.backfillDate?.let { todayViewModel.checkIn(it) } },
+                            onCheckIn = { todayViewModel.checkIn(today.date) },
+                            onBackfill = { date -> todayViewModel.checkIn(date) },
                             onShare = {
                                 if (needsLegacyStoragePermission()) {
                                     storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
@@ -118,11 +118,11 @@ class MainActivity : ComponentActivity() {
                         state = settings,
                         onBack = {
                             screen = Screen.TODAY
-                            // 重置时间或图片源可能变了，回今日页时重新归因与取图。
                             todayViewModel.refresh()
+                            historyViewModel.refresh()
                         },
-                        onResetOffsetChange = settingsViewModel::setResetOffsetHours,
-                        onCancelPendingReset = settingsViewModel::cancelPendingReset,
+                        onStartDelayChange = settingsViewModel::setStartDelay,
+                        onEndDelayChange = settingsViewModel::setEndDelay,
                         onThemeChange = settingsViewModel::setTheme,
                         onToggleImageSource = settingsViewModel::toggleImageSource,
                     )

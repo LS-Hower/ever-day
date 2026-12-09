@@ -36,8 +36,8 @@ import kotlin.math.roundToInt
 fun SettingsScreen(
     state: SettingsUiState,
     onBack: () -> Unit,
-    onResetOffsetChange: (Int) -> Unit,
-    onCancelPendingReset: () -> Unit,
+    onStartDelayChange: (Int) -> Unit,
+    onEndDelayChange: (Int) -> Unit,
     onThemeChange: (Int) -> Unit,
     onToggleImageSource: (String) -> Unit,
 ) {
@@ -60,36 +60,32 @@ fun SettingsScreen(
             }
 
             Spacer(Modifier.height(16.dp))
-            SectionTitle("重置时间")
+            SectionTitle("打卡窗口")
             Text(
-                text = "推迟 ${state.resetOffsetHours} 小时",
-                style = MaterialTheme.typography.bodyLarge,
+                text = "开始：第 D 天 00:00 + ${state.startDelayHours} 小时",
+                style = MaterialTheme.typography.bodyMedium,
             )
             Slider(
-                value = state.resetOffsetHours.toFloat(),
-                onValueChange = { onResetOffsetChange(it.roundToInt()) },
+                value = state.startDelayHours.toFloat(),
+                onValueChange = { onStartDelayChange(it.roundToInt()) },
                 valueRange = 0f..23f,
                 steps = 22,
             )
             Text(
-                text = "默认 0 点重置：凌晨 3 点打卡会记到前一天。推迟 8 小时后，凌晨 3 点就算当天。",
+                text = "结束：第 D+1 天 00:00 + ${state.endDelayHours} 小时",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Slider(
+                value = state.endDelayHours.toFloat(),
+                onValueChange = { onEndDelayChange(it.roundToInt()) },
+                valueRange = 0f..24f,
+                steps = 23,
+            )
+            Text(
+                text = "例：开始 8 小时、结束 20 小时 → 10 日的打卡时间是 10 日 08:00 到 11 日 20:00；" +
+                    "这段时间里 11 日的打卡也已开放，两天可以都打。设置立即生效。",
                 style = MaterialTheme.typography.labelSmall,
             )
-            state.pendingResetOffsetMinutes?.let { pending ->
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "已预约：${pending / 60} 小时，将于 ${state.pendingEffectiveFrom} 生效",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    TextButton(onClick = onCancelPendingReset) { Text("取消预约") }
-                }
-            }
 
             Spacer(Modifier.height(24.dp))
             SectionTitle("每日图片")

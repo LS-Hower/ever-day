@@ -88,7 +88,10 @@ class PackageTransferService(
         val warnings = LinkedHashSet<String>()
 
         val mismatch = pkg.records.count { record ->
-            DayWindow.attributionDate(record.checkedAt, record.tzOffsetMinutes, record.resetOffsetMinutes) != record.date
+            // 记录自带的开始延迟（分钟）可以用来判断：打卡时刻不该早于该日窗口的起点。
+            record.checkedAt.isBefore(
+                CheckInWindow.startOf(record.date, record.tzOffsetMinutes, record.resetOffsetMinutes / 60),
+            )
         }
         if (mismatch > 0) {
             warnings += "有 $mismatch 条记录的时刻与归属日期不一致，可能是设备时钟或时区异常"

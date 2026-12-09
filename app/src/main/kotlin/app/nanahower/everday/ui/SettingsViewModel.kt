@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.nanahower.everday.AppContainer
-import app.nanahower.everday.core.ResetOffsetPlan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,9 +23,8 @@ data class ImageSourceItem(
 data class SettingsUiState(
     val loading: Boolean = true,
     val deviceId: String = "",
-    val resetOffsetMinutes: Int = 0,
-    val pendingResetOffsetMinutes: Int? = null,
-    val pendingEffectiveFrom: String? = null,
+    val startDelayHours: Int = 0,
+    val endDelayHours: Int = 24,
     val themeIndex: Int = 0,
     val enabledSourceIds: List<String> = emptyList(),
     val imageSources: List<ImageSourceItem> = emptyList(),
@@ -34,7 +32,16 @@ data class SettingsUiState(
     val lastImportAt: String? = null,
     val message: String? = null,
 ) {
-    val resetOffsetHours: Int get() = resetOffsetMinutes / 60
+    /** 例如「10 日 08:00」不太直观，这里只给小时描述。 */
+    val windowSummary: String
+        get() {
+            val start = "%02d:00".format(startDelayHours)
+            val end = when {
+                endDelayHours == 24 -> "次日 24:00"
+                else -> "次日 %02d:00".format(endDelayHours)
+            }
+            return "第 D 天 $start 开始，$end 结束"
+        }
 }
 
 class SettingsViewModel(private val container: AppContainer) : ViewModel() {
@@ -52,48 +59,16 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    /**
-     * 修改重置时间。按需求 §5.3，改动从下一个窗口开始生效，
-     * 以免在窗口末尾改设置把“今天”的归属日期改掉。
-     */
-    fun setResetOffsetHours(hours: Int) {
-        val clamped = hours.coerceIn(0, 23)
-        viewModelScope.launch(Dispatchers.IO) {
-            val now = Instant.now()
-            val zone = ZoneId.systemDefault()
-            val tzOffsetMinutes = now.atZone(zone).offset.totalSeconds / 60
-            val settings = container.settings
-            val current = settings.effectiveResetOffsetMinutes(now.toEpochMilli())
-            val target = clamped * 60
-
-            if (target == current) {
-                settings.pendingResetOffsetMinutes = null
-                settings.pendingResetOffsetEffectiveFromMillis = null
-                _state.value = readState().copy(message = "重置时间已恢复为当前生效值")
-                return@launch
-            }
-
-            val effectiveFrom = ResetOffsetPlan.nextWindowStart(now, tzOffsetMinutes, current)
-            settings.pendingResetOffsetMinutes = target
-            settings.pendingResetOffsetEffectiveFromMillis = effectiveFrom.toEpochMilli()
-            _state.value = readState().copy(
-                message = "已预约：新的重置时间将在 " + effectiveFrom.atZone(zone).format(STAMP) + " 生效",
-            )
-        }
+    /** 立即生效，没有预约。 */
+    fun setStartDelay(hours: Int) {
+        container.settings.startDelayHours = hours
+        _state.value = readState().copy(message = "已把开始时间调整为 ${hours.coerceIn(0, 23)} 小时")
     }
 
-    /** 取消尚未生效的重置时间预约，当前生效值不变。 */
-    fun cancelPendingReset() {
-        viewModelScope.launch(Dispatchers.IO) {
-            val settings = container.settings
-            if (settings.pendingResetOffsetMinutes == null) {
-                _state.value = readState().copy(message = "没有待生效的预约")
-                return@launch
-            }
-            settings.pendingResetOffsetMinutes = null
-            settings.pendingResetOffsetEffectiveFromMillis = null
-            _state.value = readState().copy(message = "已取消重置时间的预约")
-        }
+    /** 立即生效，没有预约。 */
+    fun setEndDelay(hours: Int) {
+        container.settings.endDelayHours = hours
+        _state.value = readState().copy(message = "已把结束时间调整为 ${hours.coerceIn(0, 24)} 小时")
     }
 
     fun setTheme(index: Int) {
@@ -125,16 +100,12 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     private fun readState(): SettingsUiState {
         val settings = container.settings
         val zone = ZoneId.systemDefault()
-        val nowMillis = System.currentTimeMillis()
-        val effective = settings.effectiveResetOffsetMinutes(nowMillis)
 
         return SettingsUiState(
             loading = false,
             deviceId = settings.deviceId,
-            resetOffsetMinutes = effective,
-            pendingResetOffsetMinutes = settings.pendingResetOffsetMinutes,
-            pendingEffectiveFrom = settings.pendingResetOffsetEffectiveFromMillis
-                ?.let { Instant.ofEpochMilli(it).atZone(zone).format(STAMP) },
+            startDelayHours = settings.startDelayHours,
+            endDelayHours = settings.endDelayHours,
             themeIndex = settings.themeIndex,
             enabledSourceIds = container.imageSources
                 .resolveEnabled(settings.enabledImageSourceIds)

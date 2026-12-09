@@ -1,4 +1,4 @@
-package app.nanahower.everday.data
+﻿package app.nanahower.everday.data
 
 import android.content.Context
 import android.net.Uri
@@ -54,8 +54,8 @@ class PackageFileRoundTripTest {
     @Test
     fun `exported file can be imported into another database`() {
         val checkIn = CheckInService(storeA)
-        checkIn.checkIn(me, Instant.parse("2026-12-10T00:42:11Z"), 480, 0)
-        checkIn.checkIn(me, Instant.parse("2026-12-11T01:00:00Z"), 480, 0)
+        checkIn.checkIn(me, Instant.parse("2026-12-10T00:42:11Z"), 480, 0, 0, LocalDate.of(2026, 12, 10))
+        checkIn.checkIn(me, Instant.parse("2026-12-11T01:00:00Z"), 480, 0, 0, LocalDate.of(2026, 12, 11))
 
         val transferA = PackageTransferService(storeA, appVersion = "0.1.0")
         val uri = tempUri()
@@ -71,7 +71,7 @@ class PackageFileRoundTripTest {
 
     @Test
     fun `importing the same file twice changes nothing`() {
-        CheckInService(storeA).checkIn(me, Instant.parse("2026-12-10T00:42:11Z"), 480, 0)
+        CheckInService(storeA).checkIn(me, Instant.parse("2026-12-10T00:42:11Z"), 480, 0, 0, LocalDate.of(2026, 12, 10))
         val uri = tempUri("twice.everday")
         PackageFileIo.write(context, uri, PackageTransferService(storeA, "0.1.0").exportText(me))
 
@@ -86,7 +86,7 @@ class PackageFileRoundTripTest {
 
     @Test
     fun `invalid file is rejected and local records survive`() {
-        CheckInService(storeB).checkIn(me, Instant.parse("2026-12-10T00:42:11Z"), 480, 0)
+        CheckInService(storeB).checkIn(me, Instant.parse("2026-12-10T00:42:11Z"), 480, 0, 0, LocalDate.of(2026, 12, 10))
         val uri = tempUri("broken.everday")
         PackageFileIo.write(context, uri, """{"format":"not-a-package"}""")
 

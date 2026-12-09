@@ -44,11 +44,25 @@ class RoomRecordStoreTest {
         database.close()
     }
 
+    /** 默认窗口是当天 00:00 到次日 00:00，测试里用整点之间的时刻。 */
+    private fun checkIn(
+        instant: Instant,
+        target: LocalDate = LocalDate.of(2026, 12, 10),
+        user: String = this.user,
+    ) = service.checkIn(
+        user = user,
+        now = instant,
+        tzOffsetMinutes = 480,
+        startDelayHours = 0,
+        endDelayHours = 0,
+        targetDate = target,
+    )
+
     @Test
     fun `check-in is persisted and readable again`() {
         val now = Instant.parse("2026-12-10T00:42:11Z")
 
-        service.checkIn(user, now, tzOffsetMinutes = 480, resetOffsetMinutes = 0)
+        checkIn(now)
 
         val stored = store.find(user, LocalDate.of(2026, 12, 10))
         assertNotNull(stored)
@@ -59,9 +73,9 @@ class RoomRecordStoreTest {
 
     @Test
     fun `second check-in returns the stored record instead of adding one`() {
-        service.checkIn(user, Instant.parse("2026-12-10T00:42:11Z"), 480, 0)
+        checkIn(Instant.parse("2026-12-10T00:42:11Z"))
 
-        val second = service.checkIn(user, Instant.parse("2026-12-10T09:00:00Z"), 480, 0)
+        val second = checkIn(Instant.parse("2026-12-10T09:00:00Z"))
 
         assertTrue(second is CheckInOutcome.AlreadyChecked)
         assertEquals(
@@ -73,8 +87,8 @@ class RoomRecordStoreTest {
 
     @Test
     fun `records of two devices coexist`() {
-        service.checkIn(user, Instant.parse("2026-12-10T00:42:11Z"), 480, 0)
-        service.checkIn("7c2b90aa31d8", Instant.parse("2026-12-10T01:00:00Z"), 480, 0)
+        checkIn(Instant.parse("2026-12-10T00:42:11Z"))
+        checkIn(Instant.parse("2026-12-10T01:00:00Z"), user = "7c2b90aa31d8")
 
         assertEquals(2, store.all().size)
         assertEquals(1, service.totalCheckedDays(user))

@@ -18,8 +18,8 @@ ever-day/
 
 | 文件 | 职责 |
 |-|-|
-| `DayWindow.kt` | 归属日期、窗口起点、**补签截止时刻**（窗口 + 24h） |
-| `CheckInService.kt` | 打卡与补签（`CheckInOutcome`）、可补签日期的判断、打卡记录值查询 |
+| `CheckInWindow.kt` | 窗口模型：开始/结束延迟、是否开放、窗口状态、仍可补签的日期 |
+| `CheckInService.kt` | 打卡（`CheckInOutcome`）、补签候选、是否补签、打卡记录值查询 |
 | `Seed.kt` | 相对日期数种子、splitmix64 哈希与确定性随机数 |
 | `Record.kt` / `DataPackage.kt` | 记录与数据包的数据模型 |
 | `PackageCodec.kt` | 数据包编解码与硬校验，以及用于比较的规范序列化 |
@@ -28,7 +28,7 @@ ever-day/
 | `StreakV1.kt` | 断连缓降（打卡记录值） |
 | `ArtImageV1.kt` | 抽象图形：确定性几何抽象画，输出 ARGB 像素数组 |
 | `QuotePickerV1.kt` | 每日一句话：按种子抽取 |
-| `ResetOffsetPlan.kt` | 重置时间改动的生效时刻（下一个窗口） |
+| `ResetOffsetPlan.kt` → **已删除** | 旧的“预约生效”机制被窗口模型取代，改动立即生效 |
 | `BackupReminder.kt` | 超过 30 天未导出的提醒措辞 |
 | `RecordStore.kt` | 存储契约 + 内存实现（测试用） |
 
@@ -40,16 +40,16 @@ ever-day/
 | `data/RecordDao.kt` / `data/EverDayDatabase.kt` | DAO 与数据库，schema 导出到 `app/schemas/` |
 | `data/RoomRecordStore.kt` | `RecordStore` 的 Room 实现 |
 | `data/PackageFileIo.kt` | 通过 `contentResolver` 读写 `.everday` 文件 |
-| `data/SettingsStore.kt` | 设备标识、重置偏移（含待生效）、主题、图片源、导入导出时间 |
+| `data/SettingsStore.kt` | 设备标识、开始/结束延迟、主题、图源集合、导入导出时间 |
 | `image/DailyImageSources.kt` | **图片源**抽象与注册表（抽象图形 v1；必应/维基待接入） |
 | `share/ShareCard.kt` | 用 Canvas 画 1080×1760 的分享图（含图片出处） |
 | `share/GallerySaver.kt` | 写入系统相册（API 29+ 走分区存储） |
 | `ui/ArtImageRenderer.kt` | 把像素数组转成 `ImageBitmap`，固定 1024 并缓存 |
 | `ui/Quotes.kt` | 占位文案库（冻结后才成为 quote v1 的数据） |
 | `AppContainer.kt` | 手写依赖容器，无 DI 框架 |
-| `ui/TodayViewModel.kt` | 今日页：归属日期、打卡/补签、分享图、备份、图片加载 |
-| `ui/HistoryViewModel.kt` | 历史页：任意一天的记录、记录值、图片与一句话 |
-| `ui/SettingsViewModel.kt` | 设置页：重置时间（含取消预约）、图片源、主题、数据 |
+| `ui/TodayViewModel.kt` | 今日页：今天窗口状态、可补签日期、分享图、备份、图片加载 |
+| `ui/HistoryViewModel.kt` | 历史页：任意一天的记录、记录值、图片与一句话、是否补签 |
+| `ui/SettingsViewModel.kt` | 设置页：开始/结束延迟（立即生效）、图源集合、主题、数据 |
 | `ui/screens/` | 三个页面与共用的图片/日期格式 |
 
 ## 图片源
@@ -85,6 +85,20 @@ interface DailyImageSource {
 - HTTP 通过 `HttpFetcher` 接口注入，单元测试用假实现，不需要真的联网。
 - 维基的缩略图是 960px，足够界面（历史页 240dp）与分享图（936px）使用，不下载几 MB 的原图。
 - **出处标注**：`credit(date)` 返回作者/版权文本（必应取 `copyright`，维基拼 `artist · license`），与图片一起缓存到 `<date>.credit`，所以离线也能标注。分享图底部按字符折行画出“图片：<图源>（<出处>）；……”，过长的才截断。
+
+## 打卡窗口
+
+`CheckInWindow` 是唯一的时间口径，全部是纯函数：
+
+```
+窗口(d) = [d 00:00 + 开始延迟, d+1 00:00 + 结束延迟)
+```
+
+- 开始延迟 0–23，结束延迟 0–24，窗口长度 1–48 小时 → **相邻窗口可以重叠**。
+- 因此“补签”没有单独机制：`openPastDates` 直接列出仍开放且未打卡的过去日期，今日页把它们渲染成按钮。
+- 今天窗口可能还没开始（开始延迟较大时），界面显示“还没到打卡时间”而不是给一个点了会失败的按钮。
+- 记录里仍保存 `resetOffsetMinutes`（= 当时的开始延迟），用于事后核对；导入时用它判断“打卡时刻是否早于该日窗口起点”。
+- 旧的单偏移 + 预约机制（`ResetOffsetPlan`）已删除；两个延迟立即生效。
 
 ## 数据流
 

@@ -100,14 +100,14 @@ class PackageTransferServiceTest {
     }
 
     @Test
-    fun `warning when record time does not match its date`() {
-        // 东八区下 2026-12-10T20:00Z 已经是 12-11 04:00，与记录的归属日期 12-10 不符
-        val bad = Record(me, LocalDate.of(2026, 12, 10), Instant.parse("2026-12-10T20:00:00Z"), 480, 0)
+    fun `warning when a record predates the window it claims`() {
+        // 东八区 12-10 的窗口最早从 12-10 00:00 开始，但打卡时刻是 12-09 08:00
+        val bad = Record(me, LocalDate.of(2026, 12, 10), Instant.parse("2026-12-09T00:00:00Z"), 480, 0)
         val text = service(InMemoryRecordStore(listOf(bad))).exportText(deviceId = me)
 
         val report = service(InMemoryRecordStore()).importText(text)
 
-        assertTrue(report.warnings.any { it.contains("时钟") || it.contains("时区") })
+        assertTrue(report.warnings.any { it.contains("时钟") || it.contains("时间") || it.contains("时区") })
     }
 
     @Test

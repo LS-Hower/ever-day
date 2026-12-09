@@ -124,7 +124,9 @@ fun HistoryScreen(
 
             Spacer(Modifier.height(16.dp))
             Text(
-                text = state.myCheckedAt?.let { "已打卡 $it" } ?: "未打卡",
+                text = state.myCheckedAt?.let {
+                    if (state.backfilled) "已打卡 $it（补签）" else "已打卡 $it"
+                } ?: "未打卡",
                 style = MaterialTheme.typography.bodyMedium,
             )
 

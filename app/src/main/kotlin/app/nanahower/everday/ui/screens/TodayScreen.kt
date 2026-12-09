@@ -20,15 +20,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.nanahower.everday.core.WindowState
 import app.nanahower.everday.ui.ImageLoadState
 import app.nanahower.everday.ui.TodayUiState
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 @Composable
 fun TodayScreen(
     state: TodayUiState,
     onCheckIn: () -> Unit,
-    onBackfill: () -> Unit,
+    onBackfill: (LocalDate) -> Unit,
     onShare: () -> Unit,
     onExport: () -> Unit,
     onImport: () -> Unit,
@@ -78,10 +80,32 @@ fun TodayScreen(
 
             val checkedAt = state.checkedAtLocal
             if (checkedAt == null) {
-                Text(text = "今天还没打卡", style = MaterialTheme.typography.bodyLarge)
-                Spacer(Modifier.height(12.dp))
-                Button(onClick = onCheckIn, enabled = !state.loading) {
-                    Text("打卡")
+                when (state.windowState) {
+                    WindowState.NotStarted -> {
+                        Text(text = "还没到打卡时间", style = MaterialTheme.typography.bodyLarge)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "本日窗口从 ${state.windowStartLabel} 开始",
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+
+                    WindowState.Closed -> {
+                        Text(text = "今天的打卡时间已结束", style = MaterialTheme.typography.bodyLarge)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "本日窗口到 ${state.windowEndLabel} 截止",
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+
+                    WindowState.Open -> {
+                        Text(text = "今天还没打卡", style = MaterialTheme.typography.bodyLarge)
+                        Spacer(Modifier.height(12.dp))
+                        Button(onClick = onCheckIn, enabled = !state.loading) {
+                            Text("打卡")
+                        }
+                    }
                 }
             } else {
                 Text(text = "今天已打卡 · $checkedAt", style = MaterialTheme.typography.bodyLarge)
@@ -89,12 +113,21 @@ fun TodayScreen(
                 Button(onClick = {}, enabled = false) {
                     Text("今天已打卡")
                 }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "本日窗口：${state.windowStartLabel} – ${state.windowEndLabel}",
+                    style = MaterialTheme.typography.labelSmall,
+                )
             }
 
-            state.backfillDate?.let { backfill ->
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = onBackfill) {
-                    Text("补签 ${backfill.format(DateTimeFormatter.ofPattern("M 月 d 日"))}")
+            // 过去仍开放的日期可以补签（窗口允许重叠，所以可能不止一天）
+            if (state.backfills.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                state.backfills.forEach { date ->
+                    OutlinedButton(onClick = { onBackfill(date) }) {
+                        Text("补签 ${date.format(DateTimeFormatter.ofPattern("M 月 d 日"))}")
+                    }
+                    Spacer(Modifier.height(6.dp))
                 }
             }
 

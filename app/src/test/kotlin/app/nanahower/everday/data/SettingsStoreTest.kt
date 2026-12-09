@@ -26,19 +26,52 @@ class SettingsStoreTest {
     }
 
     @Test
-    fun `reset offset defaults to zero and is clamped`() {
+    fun `device id can be adopted from a backup`() {
         val settings = SettingsStore(context)
 
-        assertEquals(0, settings.resetOffsetMinutes)
+        assertEquals(true, settings.adoptDeviceId("olddevice001"))
+        assertEquals("olddevice001", SettingsStore(context).deviceId)
 
-        settings.resetOffsetMinutes = 480
-        assertEquals(480, settings.resetOffsetMinutes)
+        // 非法值被拒绝，且不会把手上的 id 弄坏
+        assertEquals(false, settings.adoptDeviceId("BAD ID!"))
+        assertEquals("olddevice001", settings.deviceId)
+    }
 
-        settings.resetOffsetMinutes = 5000
-        assertEquals(1439, settings.resetOffsetMinutes)
+    @Test
+    fun `window delays default to midnight and are clamped`() {
+        val settings = SettingsStore(context)
 
-        settings.resetOffsetMinutes = -30
-        assertEquals(0, settings.resetOffsetMinutes)
+        assertEquals(0, settings.startDelayHours)
+        assertEquals(24, settings.endDelayHours)
+
+        settings.startDelayHours = 8
+        settings.endDelayHours = 20
+        assertEquals(8, settings.startDelayHours)
+        assertEquals(20, settings.endDelayHours)
+
+        settings.startDelayHours = 30
+        settings.endDelayHours = 30
+        assertEquals(23, settings.startDelayHours)
+        assertEquals(24, settings.endDelayHours)
+
+        settings.startDelayHours = -5
+        settings.endDelayHours = -5
+        assertEquals(0, settings.startDelayHours)
+        assertEquals(0, settings.endDelayHours)
+    }
+
+    @Test
+    fun `legacy reset offset migrates into the start delay`() {
+        val prefs = context.getSharedPreferences("ever-day-settings", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putInt("reset_offset_minutes", 480)
+            .remove("window_start_delay_hours")
+            .apply()
+
+        val settings = SettingsStore(context)
+
+        assertEquals(8, settings.startDelayHours)
+        assertEquals(24, settings.endDelayHours)
     }
 
     @Test
@@ -48,20 +81,6 @@ class SettingsStoreTest {
         assertEquals(0, settings.themeIndex)
         settings.themeIndex = 3
         assertEquals(3, SettingsStore(context).themeIndex)
-    }
-
-    @Test
-    fun `device id can be adopted from a backup`() {
-        val settings = SettingsStore(context)
-        val original = settings.deviceId
-
-        assertEquals(true, settings.adoptDeviceId("olddevice001"))
-        assertEquals("olddevice001", SettingsStore(context).deviceId)
-
-        // 非法值被拒绝，且不会把手上的 id 弄坏
-        assertEquals(false, settings.adoptDeviceId("BAD ID!"))
-        assertEquals("olddevice001", settings.deviceId)
-        assertEquals(true, original.isNotEmpty())
     }
 
     @Test
@@ -79,40 +98,15 @@ class SettingsStoreTest {
     }
 
     @Test
-    fun `pending reset offset only applies after its effective time`() {
+    fun `export and import timestamps round trip`() {
         val settings = SettingsStore(context)
-        settings.resetOffsetMinutes = 0
-        settings.pendingResetOffsetMinutes = 480
-        settings.pendingResetOffsetEffectiveFromMillis = 1_000_000L
+        assertNull(settings.lastExportAtEpochMillis)
 
-        assertEquals(0, settings.effectiveResetOffsetMinutes(999_999L))
-        assertEquals(480, settings.effectiveResetOffsetMinutes(1_000_000L))
+        settings.lastExportAtEpochMillis = 1_700_000_000_000L
+        settings.lastImportGeneratedAtEpochMillis = 1_700_000_100_000L
 
-        // 生效后待生效值应当被清空
-        assertNull(settings.pendingResetOffsetMinutes)
-        assertNull(settings.pendingResetOffsetEffectiveFromMillis)
-        assertEquals(480, settings.resetOffsetMinutes)
-    }
-
-    @Test
-    fun `clearing the pending offset keeps the current one`() {
-        val settings = SettingsStore(context)
-        settings.resetOffsetMinutes = 480
-        settings.pendingResetOffsetMinutes = 600
-        settings.pendingResetOffsetEffectiveFromMillis = 1_000L
-
-        settings.pendingResetOffsetMinutes = null
-        settings.pendingResetOffsetEffectiveFromMillis = null
-
-        assertEquals(480, settings.effectiveResetOffsetMinutes(2_000L))
-        assertNull(settings.pendingResetOffsetMinutes)
-    }
-
-    @Test
-    fun `no pending offset means current value is used`() {
-        val settings = SettingsStore(context)
-        settings.resetOffsetMinutes = 120
-
-        assertEquals(120, settings.effectiveResetOffsetMinutes(System.currentTimeMillis()))
+        val reloaded = SettingsStore(context)
+        assertEquals(1_700_000_000_000L, reloaded.lastExportAtEpochMillis)
+        assertEquals(1_700_000_100_000L, reloaded.lastImportGeneratedAtEpochMillis)
     }
 }

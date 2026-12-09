@@ -24,6 +24,8 @@ data class HistoryUiState(
     val date: LocalDate = LocalDate.now(),
     val quote: String = "",
     val myCheckedAt: String? = null,
+    /** 这条记录是不是事后补的（打卡时刻晚于归属日期）。 */
+    val backfilled: Boolean = false,
     val recordValue: Int = 0,
     val isFuture: Boolean = false,
     val image: ImageBitmap? = null,
@@ -76,6 +78,9 @@ class HistoryViewModel(private val container: AppContainer) : ViewModel() {
     fun nextDay() = show(_state.value.date.plusDays(1))
 
     fun backToToday() = show(LocalDate.now())
+
+    /** 设置变化后重新读当前这一天。 */
+    fun refresh() = show(_state.value.date)
 
     /** 用户点“加载当日图片”时调用。 */
     fun loadImageOnDemand() {
@@ -154,6 +159,7 @@ class HistoryViewModel(private val container: AppContainer) : ViewModel() {
             date = date,
             quote = QuotePickerV1.pick(seed, PlaceholderQuotes.all),
             myCheckedAt = mine?.checkedAt?.atZone(zone)?.format(TIME),
+            backfilled = mine != null && container.checkInService.isBackfilled(mine),
             recordValue = container.checkInService.recordValueAt(deviceId, date),
             isFuture = date.isAfter(LocalDate.now(zone)),
         )
