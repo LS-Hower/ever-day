@@ -46,8 +46,11 @@ class HistoryViewModel(private val container: AppContainer) : ViewModel() {
     private val requestToken = AtomicInteger(0)
 
     init {
+        val firstEnabled = container.imageSources
+            .resolveEnabled(container.settings.enabledImageSourceIds)
+            .first()
         _state.value = _state.value.copy(
-            selectedSourceId = container.settings.imageSourceId,
+            selectedSourceId = firstEnabled.id,
             availableSources = container.imageSources.all.map {
                 ImageSourceItem(
                     id = it.id,

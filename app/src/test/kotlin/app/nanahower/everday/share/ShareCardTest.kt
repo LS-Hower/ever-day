@@ -1,5 +1,6 @@
 package app.nanahower.everday.share
 
+import app.nanahower.everday.ui.ArtImageRenderer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,68 +15,73 @@ class ShareCardTest {
 
     private val date = LocalDate.of(2026, 12, 9)
 
+    private fun item(label: String, credit: String? = null, seed: Long = 0L) =
+        ShareCard.Item(label = label, image = ArtImageRenderer.render(seed), credit = credit)
+
     @Test
-    fun `renders at a fixed size`() {
+    fun `renders a card with one source`() {
         val bitmap = ShareCard.render(
             date = date,
             checkedTime = "08:42",
             recordValue = 12,
             totalCheckedDays = 30,
-            image = null,
+            items = listOf(item("抽象图形 v1")),
             quote = "把今天过成值得记住的一天。",
         )
 
         assertEquals(ShareCard.WIDTH, bitmap.width)
-        assertEquals(ShareCard.HEIGHT, bitmap.height)
+        assertTrue(bitmap.height > 1200)
         bitmap.recycle()
     }
 
     @Test
-    fun `renders without a check-in too`() {
+    fun `renders without images or check-in`() {
         val bitmap = ShareCard.render(
             date = date,
             checkedTime = null,
             recordValue = 0,
             totalCheckedDays = 0,
-            image = null,
+            items = emptyList(),
             quote = "",
         )
 
         assertEquals(ShareCard.WIDTH, bitmap.width)
+        assertTrue(bitmap.height > 0)
         bitmap.recycle()
     }
 
     @Test
-    fun `renders with a daily image`() {
-        val image = app.nanahower.everday.ui.ArtImageRenderer.render(seed = -6L)
-
-        val bitmap = ShareCard.render(
-            date = date,
-            checkedTime = "08:42",
-            recordValue = 3,
-            totalCheckedDays = 7,
-            image = image,
-            quote = "慢一点也没关系。",
+    fun `two sources render side by side instead of stacking`() {
+        val single = ShareCard.render(date, "08:42", 3, 7, listOf(item("抽象图形 v1")), "慢一点也没关系。")
+        val pair = ShareCard.render(
+            date,
+            "08:42",
+            3,
+            7,
+            listOf(item("抽象图形 v1", seed = 1), item("必应每日一图", credit = "© someone", seed = 2)),
+            "慢一点也没关系。",
         )
 
-        assertEquals(ShareCard.WIDTH, bitmap.width)
-        bitmap.recycle()
+        assertEquals(single.width, pair.width)
+        // 两图并排比单图占满一行要矮
+        assertTrue(pair.height < single.height)
+        single.recycle()
+        pair.recycle()
     }
 
     @Test
-    fun `renders with a credit line`() {
+    fun `three sources stack into two rows`() {
         val bitmap = ShareCard.render(
-            date = date,
-            checkedTime = "08:42",
-            recordValue = 5,
-            totalCheckedDays = 9,
-            image = null,
-            quote = "今天也在这里。",
-            sourceName = "必应每日一图",
-            credit = "阿波罗神庙 (© ozgurdonmaz/Getty Images)",
+            date,
+            "08:42",
+            1,
+            1,
+            listOf(item("A", seed = 1), item("B", seed = 2), item("C", seed = 3)),
+            "今天也在这里。",
         )
 
         assertEquals(ShareCard.WIDTH, bitmap.width)
+        assertTrue(bitmap.height > 1400)
         bitmap.recycle()
     }
 

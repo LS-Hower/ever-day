@@ -9,17 +9,17 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import kotlin.math.ceil
 
 /**
  * 把当天的打卡情况画成一张可以直接发到聊天软件的图片。
  *
- * 用 Canvas 而不是截图 Compose：尺寸、字体、留白都固定，不依赖屏幕密度，
- * 而且不需要把界面渲染到离屏缓冲。
+ * 用 Canvas 而不是截图 Compose：尺寸、字体、留白都固定，不依赖屏幕密度。
+ * 同时启用了多个图源时，图片按两列排布；画布高度按内容动态计算。
  */
 object ShareCard {
 
     const val WIDTH = 1080
-    const val HEIGHT = 1760
 
     private const val MARGIN = 72f
     private const val BRAND = 0xFF2E7D5B.toInt()
@@ -29,85 +29,127 @@ object ShareCard {
 
     private val DATE = DateTimeFormatter.ofPattern("yyyy 年 M 月 d 日")
 
+    data class Item(val label: String, val image: ImageBitmap, val credit: String?)
+
     fun render(
         date: LocalDate,
         checkedTime: String?,
         recordValue: Int,
         totalCheckedDays: Int,
-        image: ImageBitmap?,
+        items: List<Item>,
         quote: String,
-        sourceName: String? = null,
-        credit: String? = null,
     ): Bitmap {
-        val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+        val contentWidth = WIDTH - MARGIN * 2
+        val columns = if (items.size <= 1) 1 else 2
+        val gap = 24f
+        val cell = if (columns == 1) contentWidth else (contentWidth - gap) / 2
+        val labelHeight = 34f
+        val rowHeight = cell + labelHeight + 16f
+        val rows = maxOf(1, ceil(items.size.toDouble() / columns).toInt())
+
+        val quotePaint = textPaint(40f, INK, Typeface.NORMAL)
+        val creditPaint = textPaint(24f, MUTED, Typeface.NORMAL)
+
+        val gridTop = 300f
+        val gridBottom = gridTop + rows * rowHeight
+        val metricsTop = gridBottom + 56f
+        val quoteTop = metricsTop + 46f
+        val quoteLines = wrapLines(quote, quotePaint, contentWidth).take(4)
+        val creditText = creditText(items)
+        val creditTop = quoteTop + quoteLines.size * 58f + 40f
+        val creditLines = creditText?.let { wrapLines(it, creditPaint, contentWidth).take(3) }.orEmpty()
+        val height = (creditTop + creditLines.size * 32f + 72f).toInt()
+
+        val bitmap = Bitmap.createBitmap(WIDTH, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(PAPER)
-
-        // 顶部品牌色条
         canvas.drawRect(0f, 0f, WIDTH.toFloat(), 14f, Paint().apply { color = BRAND })
 
-        val datePaint = textPaint(72f, INK, Typeface.NORMAL)
-        canvas.drawText(date.format(DATE), MARGIN, 150f, datePaint)
-
-        val statusPaint = textPaint(56f, INK, Typeface.NORMAL)
+        canvas.drawText(date.format(DATE), MARGIN, 150f, textPaint(72f, INK, Typeface.NORMAL))
         val status = if (checkedTime != null) "已打卡 · $checkedTime" else "今天还没打卡"
-        canvas.drawText(status, MARGIN, 236f, statusPaint)
+        canvas.drawText(status, MARGIN, 236f, textPaint(56f, INK, Typeface.NORMAL))
 
-        // 每日图片：正方形，居中
-        val imageTop = 300f
-        val imageSize = WIDTH - MARGIN * 2
-        val imageRect = RectF(MARGIN, imageTop, MARGIN + imageSize, imageTop + imageSize)
-        if (image != null) {
+        // 图片网格：单图占满一行，多图两列
+        val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val labelPaint = textPaint(26f, MUTED, Typeface.NORMAL)
+        items.forEachIndexed { index, item ->
+            val column = index % columns
+            val row = index / columns
+            val left = MARGIN + column * (cell + gap)
+            val top = gridTop + row * rowHeight
             canvas.drawBitmap(
-                image.asAndroidBitmap(),
+                item.image.asAndroidBitmap(),
                 null,
-                imageRect,
-                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG),
+                RectF(left, top, left + cell, top + cell),
+                imagePaint,
             )
-        } else {
-            canvas.drawRect(imageRect, Paint().apply { color = 0xFFE6E1D8.toInt() })
-        }
-
-        // 打卡记录值
-        val metricsPaint = textPaint(44f, MUTED, Typeface.NORMAL)
-        val metrics = "打卡记录值 $recordValue · 累计 $totalCheckedDays 天"
-        canvas.drawText(metrics, MARGIN, imageTop + imageSize + 90f, metricsPaint)
-
-        // 一句话
-        val quotePaint = textPaint(40f, INK, Typeface.NORMAL)
-        drawWrapped(canvas, quote, quotePaint, MARGIN, imageTop + imageSize + 176f, WIDTH - MARGIN * 2, 58f)
-
-        // 图片出处：必应、维基共享资源都要求标注来源
-        val creditText = buildCredit(sourceName, credit)
-        if (creditText != null) {
-            val creditPaint = textPaint(26f, MUTED, Typeface.NORMAL)
             canvas.drawText(
-                ellipsize(creditText, creditPaint, WIDTH - MARGIN * 2),
-                MARGIN,
-                HEIGHT - 140f,
-                creditPaint,
+                ellipsize(item.label, labelPaint, cell),
+                left,
+                top + cell + 28f,
+                labelPaint,
             )
         }
 
-        // 页脚
+        canvas.drawText(
+            "打卡记录值 $recordValue · 累计 $totalCheckedDays 天",
+            MARGIN,
+            metricsTop,
+            textPaint(44f, MUTED, Typeface.NORMAL),
+        )
+
+        quoteLines.forEachIndexed { index, line ->
+            canvas.drawText(line, MARGIN, quoteTop + index * 58f, quotePaint)
+        }
+
+        creditLines.forEachIndexed { index, line ->
+            canvas.drawText(line, MARGIN, creditTop + index * 32f, creditPaint)
+        }
+
         val footerPaint = textPaint(32f, MUTED, Typeface.NORMAL)
-        canvas.drawText("ever-day", MARGIN, HEIGHT - 64f, footerPaint)
+        canvas.drawText("ever-day", MARGIN, creditTop + creditLines.size * 32f + 34f, footerPaint)
 
         return bitmap
     }
 
-    private fun buildCredit(sourceName: String?, credit: String?): String? {
-        val sourcePart = sourceName?.takeIf { it.isNotBlank() }?.let { "图片：$it" }
-        val creditPart = credit?.takeIf { it.isNotBlank() }
-        return when {
-            sourcePart == null && creditPart == null -> null
-            sourcePart == null -> creditPart
-            creditPart == null -> sourcePart
-            else -> "$sourcePart · $creditPart"
+    fun fileName(date: LocalDate): String =
+        "ever-day-${date.format(DateTimeFormatter.ofPattern("yyyyMMdd"))}.png"
+
+    /** 多图时把各图源的出处拼成一行，交给折行显示。 */
+    private fun creditText(items: List<Item>): String? {
+        if (items.isEmpty()) return null
+        val parts = items.map { item ->
+            val credit = item.credit?.takeIf { it.isNotBlank() }
+            if (credit == null) item.label else "${item.label}（$credit）"
         }
+        return "图片：" + parts.joinToString("；")
     }
 
-    /** 单行显示，超出宽度时截断并加省略号。 */
+    private fun textPaint(size: Float, color: Int, style: Int): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = color
+        textSize = size
+        typeface = Typeface.create("sans-serif", style)
+    }
+
+    /** 按字符折行；中文没有空格，只能逐字量宽度。最后一行超宽时加省略号。 */
+    private fun wrapLines(text: String, paint: Paint, maxWidth: Float): List<String> {
+        if (text.isEmpty()) return emptyList()
+
+        val lines = ArrayList<String>()
+        var start = 0
+        var index = 0
+        while (index < text.length) {
+            val next = index + 1
+            if (paint.measureText(text, start, next) > maxWidth && index > start) {
+                lines += text.substring(start, index)
+                start = index
+            }
+            index = next
+        }
+        if (start < text.length) lines += text.substring(start)
+        return lines
+    }
+
     private fun ellipsize(text: String, paint: Paint, maxWidth: Float): String {
         if (paint.measureText(text) <= maxWidth) return text
 
@@ -116,44 +158,5 @@ object ShareCard {
             end -= 1
         }
         return text.substring(0, end) + "…"
-    }
-
-    fun fileName(date: LocalDate): String =
-        "ever-day-${date.format(DateTimeFormatter.ofPattern("yyyyMMdd"))}.png"
-
-    private fun textPaint(size: Float, color: Int, style: Int): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        this.color = color
-        textSize = size
-        typeface = Typeface.create("sans-serif", style)
-    }
-
-    /** 按字符折行；中文没有空格，只能逐字量宽度。 */
-    private fun drawWrapped(
-        canvas: Canvas,
-        text: String,
-        paint: Paint,
-        x: Float,
-        startY: Float,
-        maxWidth: Float,
-        lineHeight: Float,
-    ) {
-        if (text.isEmpty()) return
-
-        var lineStart = 0
-        var y = startY
-        var index = 0
-        while (index < text.length) {
-            val candidateEnd = index + 1
-            val width = paint.measureText(text, lineStart, candidateEnd)
-            if (width > maxWidth && index > lineStart) {
-                canvas.drawText(text, lineStart, index, x, y, paint)
-                lineStart = index
-                y += lineHeight
-            }
-            index = candidateEnd
-        }
-        if (lineStart < text.length) {
-            canvas.drawText(text, lineStart, text.length, x, y, paint)
-        }
     }
 }

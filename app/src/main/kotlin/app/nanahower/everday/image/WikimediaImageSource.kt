@@ -93,8 +93,8 @@ class WikimediaImageSource(
                 ?.trim()
                 ?.takeIf { it.isNotEmpty() }
 
-            val parts = listOfNotNull(text("artist"), license, "Wikimedia Commons")
-            parts.joinToString(" · ")
+            val parts = listOfNotNull(text("artist"), license)
+            parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
         }.getOrNull()
     }
 }

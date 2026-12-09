@@ -1,4 +1,4 @@
-﻿package app.nanahower.everday.image
+package app.nanahower.everday.image
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -169,5 +169,18 @@ class BingImageSourceTest {
         // 12-05 不在归档里，即使存在最新一张也不应拿来充数
         assertNull(load(BingImageSource(cache, fetcher, today = { today }), today.minusDays(4)))
         assertEquals(0, fetcher.byteCalls)
+    }
+
+    @Test
+    fun `network failures surface instead of looking like an empty day`() {
+        val cache = DailyImageCache(context, "bing-throw-test")
+        val fetcher = object : HttpFetcher {
+            override suspend fun getText(url: String): String? = throw java.io.IOException("offline")
+            override suspend fun getBytes(url: String): ByteArray? = throw java.io.IOException("offline")
+        }
+
+        val result = runCatching { load(BingImageSource(cache, fetcher, today = { today }), today) }
+
+        assertTrue(result.isFailure)
     }
 }

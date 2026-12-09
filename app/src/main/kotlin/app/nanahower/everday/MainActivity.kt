@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
                         onResetOffsetChange = settingsViewModel::setResetOffsetHours,
                         onCancelPendingReset = settingsViewModel::cancelPendingReset,
                         onThemeChange = settingsViewModel::setTheme,
-                        onImageSourceChange = settingsViewModel::setImageSource,
+                        onToggleImageSource = settingsViewModel::toggleImageSource,
                     )
                 }
             }

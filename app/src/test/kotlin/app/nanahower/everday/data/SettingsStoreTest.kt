@@ -65,13 +65,17 @@ class SettingsStoreTest {
     }
 
     @Test
-    fun `image source defaults to the abstract one`() {
+    fun `image sources default to the abstract one and can be multi-selected`() {
         val settings = SettingsStore(context)
 
-        assertEquals("abstract-v1", settings.imageSourceId)
+        assertEquals(listOf("abstract-v1"), settings.enabledImageSourceIds)
 
-        settings.imageSourceId = "custom"
-        assertEquals("custom", SettingsStore(context).imageSourceId)
+        settings.enabledImageSourceIds = listOf("abstract-v1", "bing-daily", "abstract-v1")
+        assertEquals(listOf("abstract-v1", "bing-daily"), SettingsStore(context).enabledImageSourceIds)
+
+        // 空列表被拒绝，不会把用户弄成“一个图源都没有”
+        settings.enabledImageSourceIds = emptyList()
+        assertEquals(listOf("abstract-v1", "bing-daily"), settings.enabledImageSourceIds)
     }
 
     @Test

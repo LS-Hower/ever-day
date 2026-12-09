@@ -28,7 +28,7 @@ data class SettingsUiState(
     val pendingResetOffsetMinutes: Int? = null,
     val pendingEffectiveFrom: String? = null,
     val themeIndex: Int = 0,
-    val imageSourceId: String = "",
+    val enabledSourceIds: List<String> = emptyList(),
     val imageSources: List<ImageSourceItem> = emptyList(),
     val lastExportAt: String? = null,
     val lastImportAt: String? = null,
@@ -102,9 +102,24 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         _state.value = _state.value.copy(themeIndex = safe)
     }
 
-    fun setImageSource(id: String) {
-        container.settings.imageSourceId = container.imageSources.byId(id).id
-        _state.value = _state.value.copy(imageSourceId = container.settings.imageSourceId)
+    /** 多选图源：至少保留一个。 */
+    fun toggleImageSource(id: String) {
+        val source = container.imageSources.byId(id)
+        val current = container.imageSources.resolveEnabled(container.settings.enabledImageSourceIds)
+            .map { it.id }
+
+        val next = if (source.id in current) {
+            if (current.size == 1) {
+                _state.value = _state.value.copy(message = "至少要保留一个图源")
+                return
+            }
+            current - source.id
+        } else {
+            current + source.id
+        }
+
+        container.settings.enabledImageSourceIds = next
+        _state.value = readState().copy(message = "已启用 ${next.size} 个图源")
     }
 
     private fun readState(): SettingsUiState {
@@ -121,7 +136,9 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
             pendingEffectiveFrom = settings.pendingResetOffsetEffectiveFromMillis
                 ?.let { Instant.ofEpochMilli(it).atZone(zone).format(STAMP) },
             themeIndex = settings.themeIndex,
-            imageSourceId = container.imageSources.byId(settings.imageSourceId).id,
+            enabledSourceIds = container.imageSources
+                .resolveEnabled(settings.enabledImageSourceIds)
+                .map { it.id },
             imageSources = container.imageSources.all.map {
                 ImageSourceItem(
                     id = it.id,

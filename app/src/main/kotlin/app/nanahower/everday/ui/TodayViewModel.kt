@@ -1,7 +1,6 @@
 package app.nanahower.everday.ui
 
 import android.net.Uri
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -34,7 +33,8 @@ data class TodayUiState(
     val checkedAtLocal: String? = null,
     val recordValue: Int = 0,
     val totalCheckedDays: Int = 0,
-    val image: ImageBitmap? = null,
+    /** 所有已启用的图源及其当日图片，顺序即设置里的顺序。 */
+    val images: List<SourceImage> = emptyList(),
     /** 可以补签的日期（通常是昨天）；null 表示没有可补签的日子。 */
     val backfillDate: LocalDate? = null,
     val exportReminder: String? = null,
@@ -55,10 +55,26 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
     fun refresh() {
         viewModelScope.launch(Dispatchers.IO) {
             val next = readState()
-            // 同一天的图片已经在内存里时不要清空，避免刷新时闪一下空白。
-            _state.value = next.copy(image = _state.value.image.takeIf { _state.value.seed == next.seed })
-            loadImage(next.date, next.seed)
+            _state.value = withPreservedImages(next)
+            loadImages(next.date)
         }
+    }
+
+    /**
+     * 同一天刷新时保留已经加载好的图片，避免闪一下空白；
+     * 日期变了就整份换新。
+     */
+    private fun withPreservedImages(next: TodayUiState): TodayUiState {
+        val previous = _state.value
+        if (previous.date != next.date) return next
+
+        return next.copy(
+            images = next.images.map { fresh ->
+                previous.images.firstOrNull { it.sourceId == fresh.sourceId && it.image != null }
+                    ?.let { fresh.copy(image = it.image, credit = it.credit, state = it.state) }
+                    ?: fresh
+            },
+        )
     }
 
     /** [target] 为空表示给当天打卡，否则是补签。 */
@@ -81,8 +97,7 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
                 )
 
                 val next = readState()
-                _state.value = next.copy(
-                    image = _state.value.image.takeIf { _state.value.seed == next.seed },
+                _state.value = withPreservedImages(next).copy(
                     message = when (outcome) {
                         is CheckInOutcome.Recorded ->
                             if (outcome.backfilled) "已补签 ${outcome.record.date}" else null
@@ -91,28 +106,28 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
                         CheckInOutcome.Closed -> "这一天已经截止，不能补签了"
                     },
                 )
-                loadImage(next.date, next.seed)
+                loadImages(next.date)
             } finally {
                 inFlight.set(false)
             }
         }
     }
 
-    /** 生成当日分享图并写入系统相册。 */
+    /** 生成当日分享图并写入系统相册；已加载的图源都会出现在图上。 */
     fun shareToday() {
         viewModelScope.launch(Dispatchers.IO) {
             val snapshot = _state.value
-            val source = container.imageSources.byId(container.settings.imageSourceId)
             val message = runCatching {
+                val items = snapshot.images.mapNotNull { item ->
+                    item.image?.let { ShareCard.Item(item.name, it, item.credit) }
+                }
                 val bitmap = ShareCard.render(
                     date = snapshot.date,
                     checkedTime = snapshot.checkedAtLocal,
                     recordValue = snapshot.recordValue,
                     totalCheckedDays = snapshot.totalCheckedDays,
-                    image = snapshot.image,
+                    items = items,
                     quote = snapshot.quote,
-                    sourceName = source.displayName,
-                    credit = source.credit(snapshot.date),
                 )
                 val saved = GallerySaver.save(
                     context = container.applicationContext,
@@ -131,7 +146,8 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
         _state.value = _state.value.copy(message = text)
     }
 
-    fun suggestedExportName(): String {        val stamp = java.time.LocalDateTime.now()
+    fun suggestedExportName(): String {
+        val stamp = java.time.LocalDateTime.now()
             .format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmm"))
         val shortId = container.settings.deviceId.take(6)
         return "ever-day-$stamp-$shortId.everday"
@@ -146,7 +162,7 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
                 container.settings.lastExportAtEpochMillis = System.currentTimeMillis()
                 "已导出 $count 条记录"
             }.onSuccess { message ->
-                _state.value = readState().copy(message = message, image = _state.value.image)
+                _state.value = withPreservedImages(readState()).copy(message = message)
             }.onFailure { error ->
                 _state.value = readState().copy(message = "导出失败：${error.message ?: "未知错误"}")
             }
@@ -179,8 +195,8 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
                 }
             }.onSuccess { message ->
                 val next = readState()
-                _state.value = next.copy(message = message)
-                loadImage(next.date, next.seed)
+                _state.value = withPreservedImages(next).copy(message = message)
+                loadImages(next.date)
             }.onFailure { error ->
                 _state.value = readState().copy(message = "导入失败：${error.message ?: "未知错误"}")
             }
@@ -198,6 +214,7 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
         val date = DayWindow.attributionDate(now, offsetMinutes, resetOffsetMinutes)
         val record = container.checkInService.recordOf(deviceId, date)
         val totalCheckedDays = container.checkInService.totalCheckedDays(deviceId)
+        val enabled = container.imageSources.resolveEnabled(container.settings.enabledImageSourceIds)
 
         return TodayUiState(
             loading = false,
@@ -209,6 +226,13 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
                 ?.format(DateTimeFormatter.ofPattern("HH:mm")),
             recordValue = container.checkInService.recordValueAt(deviceId, date),
             totalCheckedDays = totalCheckedDays,
+            images = enabled.map {
+                SourceImage(
+                    sourceId = it.id,
+                    name = it.displayName,
+                    requiresNetwork = it.requiresNetwork,
+                )
+            },
             backfillDate = container.checkInService.backfillCandidate(
                 user = deviceId,
                 now = now,
@@ -224,14 +248,36 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
         )
     }
 
-    private fun loadImage(date: LocalDate, seed: Long) {
-        val source = container.imageSources.byId(container.settings.imageSourceId)
-        viewModelScope.launch(Dispatchers.IO) {
-            val image = runCatching { source.load(date) }.getOrNull()
-            if (_state.value.seed == seed) {
-                _state.value = _state.value.copy(image = image)
+    /** 每个启用的图源各拉一次；结果按 sourceId 合并回状态。 */
+    private fun loadImages(date: LocalDate) {
+        container.imageSources.resolveEnabled(container.settings.enabledImageSourceIds).forEach { source ->
+            viewModelScope.launch(Dispatchers.IO) {
+                updateSource(source.id, date) { it.copy(state = ImageLoadState.Loading) }
+
+                val result = runCatching { source.load(date) }
+                if (_state.value.date != date) return@launch
+
+                val image = result.getOrNull()
+                val state = when {
+                    image != null -> ImageLoadState.Loaded
+                    result.isFailure -> ImageLoadState.Failed
+                    else -> ImageLoadState.Unavailable
+                }
+                val credit = runCatching { source.credit(date) }.getOrNull()
+
+                updateSource(source.id, date) {
+                    it.copy(image = image, state = state, credit = credit)
+                }
             }
         }
+    }
+
+    private fun updateSource(sourceId: String, date: LocalDate, transform: (SourceImage) -> SourceImage) {
+        val current = _state.value
+        if (current.date != date) return
+        _state.value = current.copy(
+            images = current.images.map { if (it.sourceId == sourceId) transform(it) else it },
+        )
     }
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {

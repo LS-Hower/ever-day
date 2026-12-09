@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.nanahower.everday.ui.ImageLoadState
 import app.nanahower.everday.ui.TodayUiState
 import java.time.format.DateTimeFormatter
 
@@ -50,7 +51,29 @@ fun TodayScreen(
             Spacer(Modifier.height(4.dp))
 
             Spacer(Modifier.height(16.dp))
-            DailyImage(image = state.image)
+            if (state.images.isEmpty()) {
+                DailyImage(image = null)
+            } else {
+                state.images.forEach { item ->
+                    Spacer(Modifier.height(8.dp))
+                    DailyImage(image = item.image, size = 180.dp)
+                    Spacer(Modifier.height(4.dp))
+                    Text(text = item.name, style = MaterialTheme.typography.labelSmall)
+                    val hint = when (item.state) {
+                        ImageLoadState.Loading -> "正在加载…"
+                        ImageLoadState.Failed -> "加载失败，可稍后重试"
+                        ImageLoadState.Unavailable -> "这一天没有可用的图片"
+                        else -> null
+                    }
+                    hint?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
             Spacer(Modifier.height(16.dp))
 
             val checkedAt = state.checkedAtLocal

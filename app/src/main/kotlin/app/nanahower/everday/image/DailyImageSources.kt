@@ -22,4 +22,14 @@ class DailyImageSources(
     val default: DailyImageSource = all.first()
 
     fun byId(id: String?): DailyImageSource = all.firstOrNull { it.id == id } ?: default
+
+    /**
+     * 把设置里保存的 id 列表解析成图源对象：过滤未知 id、去重，
+     * 并保持注册表里的顺序；一个都不剩时退回默认图源。
+     */
+    fun resolveEnabled(ids: List<String>): List<DailyImageSource> {
+        val wanted = ids.toSet()
+        val resolved = all.filter { it.id in wanted }
+        return resolved.ifEmpty { listOf(default) }
+    }
 }

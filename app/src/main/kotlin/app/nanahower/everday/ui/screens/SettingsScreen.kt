@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -38,7 +39,7 @@ fun SettingsScreen(
     onResetOffsetChange: (Int) -> Unit,
     onCancelPendingReset: () -> Unit,
     onThemeChange: (Int) -> Unit,
-    onImageSourceChange: (String) -> Unit,
+    onToggleImageSource: (String) -> Unit,
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -92,16 +93,21 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(24.dp))
             SectionTitle("每日图片")
+            Text(
+                text = "可以同时启用多个图源；首页与分享图会依次展示已启用的图源。",
+                style = MaterialTheme.typography.labelSmall,
+            )
             state.imageSources.forEach { source ->
+                val enabled = source.id in state.enabledSourceIds
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onImageSourceChange(source.id) }
-                        .padding(vertical = 8.dp),
+                        .clickable { onToggleImageSource(source.id) }
+                        .padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = if (source.deprecated) "${source.name}（已停用）" else source.name,
                             style = MaterialTheme.typography.bodyMedium,
@@ -111,7 +117,7 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.labelSmall,
                         )
                     }
-                    RadioDot(selected = source.id == state.imageSourceId)
+                    Checkbox(checked = enabled, onCheckedChange = { onToggleImageSource(source.id) })
                 }
             }
 
@@ -170,18 +176,6 @@ fun SettingsScreen(
             }
         }
     }
-}
-
-@Composable
-private fun RadioDot(selected: Boolean) {
-    Box(
-        modifier = Modifier
-            .size(20.dp)
-            .clip(CircleShape)
-            .background(
-                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-            ),
-    )
 }
 
 @Composable

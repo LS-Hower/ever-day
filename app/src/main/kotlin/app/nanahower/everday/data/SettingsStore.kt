@@ -57,10 +57,22 @@ class SettingsStore(context: Context) {
         get() = prefs.getInt(KEY_THEME_INDEX, 0)
         set(value) = prefs.edit().putInt(KEY_THEME_INDEX, value).apply()
 
-    /** 当前选择的每日图片源 id（见 DailyImageSources）。 */
-    var imageSourceId: String
-        get() = prefs.getString(KEY_IMAGE_SOURCE, "abstract-v1") ?: "abstract-v1"
-        set(value) = prefs.edit().putString(KEY_IMAGE_SOURCE, value).apply()
+    /** 当前选择的每日图片源 id（多选，顺序即展示顺序）。 */
+    var enabledImageSourceIds: List<String>
+        get() {
+            prefs.getString(KEY_ENABLED_SOURCES, null)?.let { raw ->
+                val ids = raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                if (ids.isNotEmpty()) return ids
+            }
+            // 旧版本只存了一个 id，迁移过来
+            val legacy = prefs.getString(KEY_IMAGE_SOURCE, null) ?: DEFAULT_SOURCE_ID
+            return listOf(legacy)
+        }
+        set(value) {
+            val ids = value.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            if (ids.isEmpty()) return
+            prefs.edit().putString(KEY_ENABLED_SOURCES, ids.joinToString(",")).apply()
+        }
 
     var lastExportAtEpochMillis: Long?
         get() = prefs.getLong(KEY_LAST_EXPORT, 0L).takeIf { it > 0L }
@@ -95,8 +107,11 @@ class SettingsStore(context: Context) {
         const val KEY_PENDING_RESET_FROM = "pending_reset_offset_from"
         const val KEY_THEME_INDEX = "theme_index"
         const val KEY_IMAGE_SOURCE = "image_source_id"
+        const val KEY_ENABLED_SOURCES = "enabled_image_source_ids"
         const val KEY_LAST_EXPORT = "last_export_at"
         const val KEY_LAST_IMPORT = "last_import_at"
+
+        const val DEFAULT_SOURCE_ID = "abstract-v1"
 
         val DEVICE_ID_PATTERN = Regex("^[a-z0-9-]{6,32}$")
     }

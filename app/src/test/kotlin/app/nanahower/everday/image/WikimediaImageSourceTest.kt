@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -110,7 +111,7 @@ class WikimediaImageSourceTest {
         """.trimIndent()
 
         assertEquals(
-            "Giles Laurent · CC BY-SA 4.0 · Wikimedia Commons",
+            "Giles Laurent · CC BY-SA 4.0",
             WikimediaImageSource.parseCredit(json),
         )
     }
@@ -119,7 +120,7 @@ class WikimediaImageSourceTest {
     fun `credit falls back when the license is missing`() {
         val json = """{"image":{"artist":{"text":"Anonymous"}}}"""
 
-        assertEquals("Anonymous · Wikimedia Commons", WikimediaImageSource.parseCredit(json))
+        assertEquals("Anonymous", WikimediaImageSource.parseCredit(json))
     }
 
     @Test
@@ -141,6 +142,19 @@ class WikimediaImageSourceTest {
 
         load(subject, date)
 
-        assertEquals("Someone · CC BY 4.0 · Wikimedia Commons", subject.credit(date))
+        assertEquals("Someone · CC BY 4.0", subject.credit(date))
+    }
+
+    @Test
+    fun `network failures surface instead of looking like an empty day`() {
+        val cache = DailyImageCache(context, "wikimedia-throw-test")
+        val fetcher = object : HttpFetcher {
+            override suspend fun getText(url: String): String? = throw java.io.IOException("offline")
+            override suspend fun getBytes(url: String): ByteArray? = throw java.io.IOException("offline")
+        }
+
+        val result = runCatching { load(WikimediaImageSource(cache, fetcher), LocalDate.of(2026, 12, 9)) }
+
+        assertTrue(result.isFailure)
     }
 }
