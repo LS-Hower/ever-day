@@ -21,11 +21,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.nanahower.everday.ui.TodayUiState
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun TodayScreen(
     state: TodayUiState,
     onCheckIn: () -> Unit,
+    onBackfill: () -> Unit,
+    onShare: () -> Unit,
     onExport: () -> Unit,
     onImport: () -> Unit,
     onOpenHistory: () -> Unit,
@@ -45,7 +48,6 @@ fun TodayScreen(
                 style = MaterialTheme.typography.titleMedium,
             )
             Spacer(Modifier.height(4.dp))
-            Text(text = "种子 ${state.seed}", style = MaterialTheme.typography.labelMedium)
 
             Spacer(Modifier.height(16.dp))
             DailyImage(image = state.image)
@@ -66,22 +68,26 @@ fun TodayScreen(
                 }
             }
 
+            state.backfillDate?.let { backfill ->
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = onBackfill) {
+                    Text("补签 ${backfill.format(DateTimeFormatter.ofPattern("M 月 d 日"))}")
+                }
+            }
+
             Spacer(Modifier.height(16.dp))
             Text(
                 text = "打卡记录值 ${state.recordValue}　累计 ${state.totalCheckedDays} 天",
                 style = MaterialTheme.typography.bodyMedium,
             )
 
-            Spacer(Modifier.height(8.dp))
-            Text(text = state.peerStatus, style = MaterialTheme.typography.bodySmall)
-            state.peerDataUpdatedAt?.let { updatedAt ->
-                Text(text = "对方数据更新至 $updatedAt", style = MaterialTheme.typography.labelSmall)
-            }
+            Spacer(Modifier.height(20.dp))
+            Button(onClick = onShare) { Text("生成分享图") }
 
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = onExport) { Text("导出数据包") }
-                OutlinedButton(onClick = onImport) { Text("导入数据包") }
+                OutlinedButton(onClick = onExport) { Text("导出备份") }
+                OutlinedButton(onClick = onImport) { Text("恢复备份") }
             }
 
             state.exportReminder?.let { reminder ->

@@ -42,17 +42,22 @@ class SettingsStoreTest {
     }
 
     @Test
-    fun `peer device id starts empty`() {
-        assertNull(SettingsStore(context).peerDeviceId)
-    }
-
-    @Test
     fun `theme index persists`() {
         val settings = SettingsStore(context)
 
         assertEquals(0, settings.themeIndex)
         settings.themeIndex = 3
         assertEquals(3, SettingsStore(context).themeIndex)
+    }
+
+    @Test
+    fun `image source defaults to the abstract one`() {
+        val settings = SettingsStore(context)
+
+        assertEquals("abstract-v1", settings.imageSourceId)
+
+        settings.imageSourceId = "custom"
+        assertEquals("custom", SettingsStore(context).imageSourceId)
     }
 
     @Test
@@ -72,14 +77,6 @@ class SettingsStoreTest {
     }
 
     @Test
-    fun `no pending offset means current value is used`() {
-        val settings = SettingsStore(context)
-        settings.resetOffsetMinutes = 120
-
-        assertEquals(120, settings.effectiveResetOffsetMinutes(System.currentTimeMillis()))
-    }
-
-    @Test
     fun `clearing the pending offset keeps the current one`() {
         val settings = SettingsStore(context)
         settings.resetOffsetMinutes = 480
@@ -94,30 +91,10 @@ class SettingsStoreTest {
     }
 
     @Test
-    fun `reminder settings have sensible defaults`() {
+    fun `no pending offset means current value is used`() {
         val settings = SettingsStore(context)
+        settings.resetOffsetMinutes = 120
 
-        assertEquals(true, settings.reminderEnabled)
-        assertEquals(3, settings.reminderIntervalHours)
-        assertEquals(23 * 60, settings.quietStartMinutes)
-        assertEquals(8 * 60, settings.quietEndMinutes)
-        assertNull(settings.nextReminderAtMillis)
-    }
-
-    @Test
-    fun `reminder interval and quiet hours are clamped`() {
-        val settings = SettingsStore(context)
-
-        settings.reminderIntervalHours = 0
-        assertEquals(1, settings.reminderIntervalHours)
-
-        settings.reminderIntervalHours = 99
-        assertEquals(12, settings.reminderIntervalHours)
-
-        settings.quietStartMinutes = -1
-        assertEquals(0, settings.quietStartMinutes)
-
-        settings.quietEndMinutes = 2000
-        assertEquals(1439, settings.quietEndMinutes)
+        assertEquals(120, settings.effectiveResetOffsetMinutes(System.currentTimeMillis()))
     }
 }

@@ -20,7 +20,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import app.nanahower.everday.image.DailyImageSources
 import app.nanahower.everday.ui.SettingsUiState
 import app.nanahower.everday.ui.ThemeOptions
 import kotlin.math.roundToInt
@@ -39,14 +39,7 @@ fun SettingsScreen(
     onResetOffsetChange: (Int) -> Unit,
     onCancelPendingReset: () -> Unit,
     onThemeChange: (Int) -> Unit,
-    onUnpair: () -> Unit,
-    onOpenPairing: () -> Unit,
-    onToggleReminder: (Boolean) -> Unit,
-    onIntervalChange: (Int) -> Unit,
-    onQuietStartChange: (Int) -> Unit,
-    onQuietEndChange: (Int) -> Unit,
-    onOpenExactAlarmSettings: () -> Unit,
-    onRequestIgnoreBatteryOptimization: () -> Unit,
+    onImageSourceChange: (String) -> Unit,
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -99,79 +92,28 @@ fun SettingsScreen(
             }
 
             Spacer(Modifier.height(24.dp))
-            SectionTitle("打卡提醒")
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(text = "提醒我打卡", style = MaterialTheme.typography.bodyMedium)
-                Switch(checked = state.reminderEnabled, onCheckedChange = onToggleReminder)
-            }
-
-            if (state.reminderEnabled) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "每 ${state.reminderIntervalHours} 小时提醒一次，直到当天打卡",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Slider(
-                    value = state.reminderIntervalHours.toFloat(),
-                    onValueChange = { onIntervalChange(it.roundToInt()) },
-                    valueRange = 1f..12f,
-                    steps = 10,
-                )
-
-                HourRow(
-                    label = "静默时段开始",
-                    value = state.quietStartLabel,
-                    onMinus = { onQuietStartChange((state.quietStartMinutes - 60 + 1440) % 1440) },
-                    onPlus = { onQuietStartChange((state.quietStartMinutes + 60) % 1440) },
-                )
-                HourRow(
-                    label = "静默时段结束",
-                    value = state.quietEndLabel,
-                    onMinus = { onQuietEndChange((state.quietEndMinutes - 60 + 1440) % 1440) },
-                    onPlus = { onQuietEndChange((state.quietEndMinutes + 60) % 1440) },
-                )
-                Text(
-                    text = "静默时段内不提醒；落在里面的提醒会推迟到结束后再发。",
-                    style = MaterialTheme.typography.labelSmall,
-                )
-
-                Spacer(Modifier.height(8.dp))
-                InfoRow("下次提醒", state.nextReminderAt ?: "—")
-
-                if (!state.exactAlarmAllowed) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "没有精确提醒权限，提醒可能晚几分钟到一小时。",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    TextButton(onClick = onOpenExactAlarmSettings) { Text("去允许精确提醒") }
+            SectionTitle("每日图片")
+            DailyImageSources.all.forEach { source ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onImageSourceChange(source.id) }
+                        .padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column {
+                        Text(
+                            text = if (source.deprecated) "${source.displayName}（已停用）" else source.displayName,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = if (source.requiresNetwork) "需要联网，会缓存在本机" else "本机生成，离线可用",
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                    RadioDot(selected = source.id == state.imageSourceId)
                 }
-
-                if (state.batteryOptimizationIgnored) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(text = "已允许后台运行", style = MaterialTheme.typography.labelSmall)
-                } else {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "有些系统会限制后台运行，导致提醒不准时。把 ever-day 加入电池优化白名单可以缓解。",
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                    TextButton(onClick = onRequestIgnoreBatteryOptimization) { Text("关闭电池优化") }
-                }
-            }
-
-            if (!state.notificationsAllowed) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "通知权限未开启，提醒不会显示。请在系统设置里允许 ever-day 发送通知。",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
             }
 
             Spacer(Modifier.height(24.dp))
@@ -203,16 +145,12 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(24.dp))
             SectionTitle("设备")
-            InfoRow("我的设备标识", state.deviceId)
-            InfoRow("对方", state.peerDeviceId ?: "还没配对")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onOpenPairing) {
-                    Text(if (state.peerDeviceId == null) "去配对" else "重新配对")
-                }
-                if (state.peerDeviceId != null) {
-                    TextButton(onClick = onUnpair) { Text("解除配对") }
-                }
-            }
+            InfoRow("本机标识", state.deviceId)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "这台设备的唯一标识，导出的备份里会带上它，用于区分记录归属。",
+                style = MaterialTheme.typography.labelSmall,
+            )
 
             Spacer(Modifier.height(16.dp))
             HorizontalDivider()
@@ -223,7 +161,7 @@ fun SettingsScreen(
             InfoRow("上次导入", state.lastImportAt ?: "还没有导入过")
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "没有服务器：数据只在本机和导出的数据包里。建议定期导出备份。",
+                text = "没有服务器：数据只在本机和导出的备份里。建议定期导出。",
                 style = MaterialTheme.typography.labelSmall,
             )
 
@@ -236,24 +174,15 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun HourRow(
-    label: String,
-    value: String,
-    onMinus: () -> Unit,
-    onPlus: () -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text = label, style = MaterialTheme.typography.bodySmall)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onMinus) { Text("−") }
-            Text(text = value, style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = onPlus) { Text("+") }
-        }
-    }
+private fun RadioDot(selected: Boolean) {
+    Box(
+        modifier = Modifier
+            .size(20.dp)
+            .clip(CircleShape)
+            .background(
+                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+            ),
+    )
 }
 
 @Composable

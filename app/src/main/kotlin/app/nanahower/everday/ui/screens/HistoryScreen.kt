@@ -61,16 +61,7 @@ fun HistoryScreen(
 
             Spacer(Modifier.height(12.dp))
             Text(
-                text = state.myCheckedAt?.let { "我：已打卡 $it" } ?: "我：未打卡",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = when {
-                    !state.peerKnown -> "对方：还没配对"
-                    state.peerCheckedAt != null -> "对方：已打卡 ${state.peerCheckedAt}"
-                    else -> "对方：未打卡"
-                },
+                text = state.myCheckedAt?.let { "已打卡 $it" } ?: "未打卡",
                 style = MaterialTheme.typography.bodyMedium,
             )
 

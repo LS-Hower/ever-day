@@ -14,15 +14,17 @@ class CheckInServiceTest {
     private fun service(store: RecordStore = InMemoryRecordStore()) = CheckInService(store)
 
     @Test
-    fun `first check-in creates one record`() {
+    fun `first check-in records today`() {
         val store = InMemoryRecordStore()
         val now = Instant.parse("2026-12-10T00:42:11Z")
 
-        val result = service(store).checkIn(user, now, tzOffsetMinutes = 480, resetOffsetMinutes = 0)
+        val outcome = service(store).checkIn(user, now, tzOffsetMinutes = 480, resetOffsetMinutes = 0)
 
-        assertEquals(false, result.alreadyChecked)
-        assertEquals(LocalDate.of(2026, 12, 10), result.record.date)
-        assertEquals(now, result.record.checkedAt)
+        assertTrue(outcome is CheckInOutcome.Recorded)
+        val recorded = outcome as CheckInOutcome.Recorded
+        assertEquals(false, recorded.backfilled)
+        assertEquals(LocalDate.of(2026, 12, 10), recorded.record.date)
+        assertEquals(now, recorded.record.checkedAt)
         assertEquals(1, store.all().size)
     }
 
@@ -36,9 +38,9 @@ class CheckInServiceTest {
         val created = subject.checkIn(user, first, 480, 0)
         val again = subject.checkIn(user, second, 480, 0)
 
-        assertEquals(false, created.alreadyChecked)
-        assertEquals(true, again.alreadyChecked)
-        assertEquals(first, again.record.checkedAt)
+        assertTrue(created is CheckInOutcome.Recorded)
+        assertTrue(again is CheckInOutcome.AlreadyChecked)
+        assertEquals(first, (again as CheckInOutcome.AlreadyChecked).record.checkedAt)
         assertEquals(1, store.all().size)
     }
 
@@ -48,19 +50,97 @@ class CheckInServiceTest {
         // 东八区 2026-12-11 03:00，重置偏移 8 小时后仍算 12-10
         val now = Instant.parse("2026-12-10T19:00:00Z")
 
-        val result = service(store).checkIn(user, now, tzOffsetMinutes = 480, resetOffsetMinutes = 480)
+        val outcome = service(store).checkIn(user, now, tzOffsetMinutes = 480, resetOffsetMinutes = 480)
 
-        assertEquals(LocalDate.of(2026, 12, 10), result.record.date)
-        assertEquals(480, result.record.resetOffsetMinutes)
+        val recorded = outcome as CheckInOutcome.Recorded
+        assertEquals(LocalDate.of(2026, 12, 10), recorded.record.date)
+        assertEquals(480, recorded.record.resetOffsetMinutes)
     }
 
     @Test
     fun `checked timestamp is truncated to seconds`() {
         val now = Instant.parse("2026-12-10T00:42:11.987654321Z")
 
-        val result = service().checkIn(user, now, 480, 0)
+        val outcome = service().checkIn(user, now, 480, 0)
 
-        assertEquals(Instant.parse("2026-12-10T00:42:11Z"), result.record.checkedAt)
+        assertEquals(
+            Instant.parse("2026-12-10T00:42:11Z"),
+            (outcome as CheckInOutcome.Recorded).record.checkedAt,
+        )
+    }
+
+    @Test
+    fun `backfill yesterday is allowed during today`() {
+        val store = InMemoryRecordStore()
+        // 东八区 2026-12-11 10:00，可以补签 12-10
+        val now = Instant.parse("2026-12-11T02:00:00Z")
+
+        val outcome = service(store).checkIn(
+            user = user,
+            now = now,
+            tzOffsetMinutes = 480,
+            resetOffsetMinutes = 0,
+            targetDate = LocalDate.of(2026, 12, 10),
+        )
+
+        val recorded = outcome as CheckInOutcome.Recorded
+        assertEquals(true, recorded.backfilled)
+        assertEquals(LocalDate.of(2026, 12, 10), recorded.record.date)
+        assertEquals(now, recorded.record.checkedAt)
+    }
+
+    @Test
+    fun `backfill closes at the end of the next day`() {
+        val store = InMemoryRecordStore()
+        // 东八区 2026-12-12 10:00，12-10 的补签窗口已结束（截止到 12-12 00:00）
+        val now = Instant.parse("2026-12-12T02:00:00Z")
+
+        val outcome = service(store).checkIn(
+            user = user,
+            now = now,
+            tzOffsetMinutes = 480,
+            resetOffsetMinutes = 0,
+            targetDate = LocalDate.of(2026, 12, 10),
+        )
+
+        assertEquals(CheckInOutcome.Closed, outcome)
+        assertEquals(0, store.all().size)
+    }
+
+    @Test
+    fun `future dates cannot be checked in`() {
+        val store = InMemoryRecordStore()
+        val now = Instant.parse("2026-12-10T02:00:00Z")
+
+        val outcome = service(store).checkIn(
+            user = user,
+            now = now,
+            tzOffsetMinutes = 480,
+            resetOffsetMinutes = 0,
+            targetDate = LocalDate.of(2026, 12, 11),
+        )
+
+        assertEquals(CheckInOutcome.Closed, outcome)
+    }
+
+    @Test
+    fun `backfill candidate is yesterday when it is missing`() {
+        val store = InMemoryRecordStore()
+        val now = Instant.parse("2026-12-11T02:00:00Z")
+
+        val candidate = service(store).backfillCandidate(user, now, 480, 0)
+
+        assertEquals(LocalDate.of(2026, 12, 10), candidate)
+    }
+
+    @Test
+    fun `backfill candidate disappears once yesterday is filled`() {
+        val store = InMemoryRecordStore()
+        val now = Instant.parse("2026-12-11T02:00:00Z")
+        val subject = service(store)
+        subject.checkIn(user, now, 480, 0, LocalDate.of(2026, 12, 10))
+
+        assertNull(subject.backfillCandidate(user, now, 480, 0))
     }
 
     @Test
@@ -92,17 +172,5 @@ class CheckInServiceTest {
 
         assertNull(subject.recordOf("7c2b90aa31d8", LocalDate.of(2026, 12, 10)))
         assertEquals(0, subject.recordValueAt("7c2b90aa31d8", LocalDate.of(2026, 12, 10)))
-    }
-
-    @Test
-    fun `records are found by user and date`() {
-        val store = InMemoryRecordStore()
-        val subject = service(store)
-        subject.checkIn(user, Instant.parse("2026-12-10T01:00:00Z"), 480, 0)
-
-        val found = subject.recordOf(user, LocalDate.of(2026, 12, 10))
-
-        assertTrue(found != null)
-        assertEquals(found, store.find(user, LocalDate.of(2026, 12, 10)))
     }
 }

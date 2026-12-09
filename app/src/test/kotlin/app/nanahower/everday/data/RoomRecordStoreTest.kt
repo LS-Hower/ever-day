@@ -3,6 +3,7 @@ package app.nanahower.everday.data
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import app.nanahower.everday.core.CheckInOutcome
 import app.nanahower.everday.core.CheckInService
 import app.nanahower.everday.core.Record
 import org.junit.After
@@ -62,8 +63,11 @@ class RoomRecordStoreTest {
 
         val second = service.checkIn(user, Instant.parse("2026-12-10T09:00:00Z"), 480, 0)
 
-        assertTrue(second.alreadyChecked)
-        assertEquals(Instant.parse("2026-12-10T00:42:11Z"), second.record.checkedAt)
+        assertTrue(second is CheckInOutcome.AlreadyChecked)
+        assertEquals(
+            Instant.parse("2026-12-10T00:42:11Z"),
+            (second as CheckInOutcome.AlreadyChecked).record.checkedAt,
+        )
         assertEquals(1, store.all().size)
     }
 

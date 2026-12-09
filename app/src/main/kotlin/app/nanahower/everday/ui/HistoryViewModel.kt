@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import app.nanahower.everday.AppContainer
 import app.nanahower.everday.core.QuotePickerV1
 import app.nanahower.everday.core.Seed
+import app.nanahower.everday.image.DailyImageSources
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,8 +24,6 @@ data class HistoryUiState(
     val seed: Long = 0L,
     val quote: String = "",
     val myCheckedAt: String? = null,
-    val peerCheckedAt: String? = null,
-    val peerKnown: Boolean = false,
     val recordValue: Int = 0,
     val isFuture: Boolean = false,
     val image: ImageBitmap? = null,
@@ -49,11 +48,9 @@ class HistoryViewModel(private val container: AppContainer) : ViewModel() {
     fun backToToday() = show(LocalDate.now())
 
     /**
-     * 读库与渲染图片放在**同一个**协程里顺序执行。
+     * 读库与取图片放在**同一个**协程里顺序执行，只有这一个协程写状态。
      *
-     * 早先两者并发，渲染先完成写入了图片，随后读库结果（image 为 null）把状态整个覆盖，
-     * 缓存过的图片因此会变成空白——这正是“看过的图片回来再看就空白”的原因。
-     * 现在只有这一个协程写状态，且每次都带上图片。
+     * 早先两者并发，图片先完成写入后被读库结果覆盖，导致缓存过的图片变空白。
      */
     fun show(date: LocalDate) {
         val token = requestToken.incrementAndGet()
@@ -62,12 +59,11 @@ class HistoryViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch(Dispatchers.IO) {
             val detail = readDetail(date)
             if (token != requestToken.get()) return@launch
-
-            // 先出文字，图片正在渲染时保持占位。
             _state.value = detail
             if (token != requestToken.get()) return@launch
 
-            val image = ArtImageRenderer.render(detail.seed)
+            val source = DailyImageSources.byId(container.settings.imageSourceId)
+            val image = runCatching { source.load(date, detail.seed) }.getOrNull()
             if (token != requestToken.get()) return@launch
 
             _state.value = _state.value.copy(image = image)
@@ -78,10 +74,8 @@ class HistoryViewModel(private val container: AppContainer) : ViewModel() {
     private fun readDetail(date: LocalDate): HistoryUiState {
         val zone = ZoneId.systemDefault()
         val deviceId = container.settings.deviceId
-        val peerId = container.settings.peerDeviceId
 
         val mine = container.checkInService.recordOf(deviceId, date)
-        val peer = peerId?.let { container.checkInService.recordOf(it, date) }
         val seed = Seed.relativeDay(date)
 
         return HistoryUiState(
@@ -90,8 +84,6 @@ class HistoryViewModel(private val container: AppContainer) : ViewModel() {
             seed = seed,
             quote = QuotePickerV1.pick(seed, PlaceholderQuotes.all),
             myCheckedAt = mine?.checkedAt?.atZone(zone)?.format(TIME),
-            peerCheckedAt = peer?.checkedAt?.atZone(zone)?.format(TIME),
-            peerKnown = peerId != null,
             recordValue = container.checkInService.recordValueAt(deviceId, date),
             isFuture = date.isAfter(LocalDate.now(zone)),
         )
