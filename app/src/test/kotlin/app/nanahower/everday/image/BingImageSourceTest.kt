@@ -128,6 +128,34 @@ class BingImageSourceTest {
             BingImageSource.apiUrl(3),
         )
     }
+
+    @Test
+    fun `parses the copyright line as credit`() {
+        val json = """{"images":[{"urlbase":"/th?id=OHR.A","copyright":"阿波罗神庙 (© ozgurdonmaz/Getty Images)"}]}"""
+
+        assertEquals("阿波罗神庙 (© ozgurdonmaz/Getty Images)", BingImageSource.parseCredit(json))
+    }
+
+    @Test
+    fun `missing copyright yields no credit`() {
+        assertNull(BingImageSource.parseCredit("""{"images":[{"urlbase":"/th?id=OHR.A"}]}"""))
+        assertNull(BingImageSource.parseCredit("not json"))
+    }
+
+    @Test
+    fun `credit is cached together with the image`() {
+        val cache = DailyImageCache(context, "bing-credit-test")
+        val fetcher = FakeFetcher()
+        fetcher.texts[BingImageSource.apiUrl(0)] =
+            """{"images":[{"urlbase":"/th?id=OHR.C","copyright":"© Someone"}]}"""
+        fetcher.bytes["https://www.bing.com/th?id=OHR.C_1920x1080.jpg"] = pngBytes()
+        val subject = source(fetcher, cache)
+
+        runBlockingLoad(subject, today)
+
+        assertEquals("© Someone", cache.readCredit(today))
+        assertEquals("© Someone", subject.credit(today))
+    }
 }
 
 private fun runBlockingLoad(source: BingImageSource, date: LocalDate) =

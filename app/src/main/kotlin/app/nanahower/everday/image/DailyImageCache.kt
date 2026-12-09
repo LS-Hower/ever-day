@@ -53,7 +53,24 @@ class DailyImageCache(context: Context, sourceId: String) {
 
     fun isCached(date: LocalDate): Boolean = fileFor(date).isFile
 
+    /** 图片出处（版权/作者），与图片一起缓存，离线也能标注。 */
+    fun readCredit(date: LocalDate): String? {
+        val file = creditFileFor(date)
+        if (!file.isFile) return null
+        return runCatching { file.readText().trim().takeIf { it.isNotEmpty() } }.getOrNull()
+    }
+
+    fun writeCredit(date: LocalDate, credit: String) {
+        if (credit.isBlank()) return
+        runCatching {
+            dir.mkdirs()
+            creditFileFor(date).writeText(credit)
+        }
+    }
+
     private fun fileFor(date: LocalDate): File = File(dir, "$date.img")
+
+    private fun creditFileFor(date: LocalDate): File = File(dir, "$date.credit")
 
     private companion object {
         const val MAX_DIMENSION = 1600

@@ -101,4 +101,46 @@ class WikimediaImageSourceTest {
 
         assertNull(load(WikimediaImageSource(cache, fetcher), LocalDate.of(2026, 1, 1)))
     }
+
+    @Test
+    fun `credit combines artist license and commons`() {
+        val json = """
+            {"image":{"artist":{"text":"Giles Laurent"},"license":{"type":"CC BY-SA 4.0"},
+            "thumbnail":{"source":"https://upload.wikimedia.org/t.jpg"}}}
+        """.trimIndent()
+
+        assertEquals(
+            "Giles Laurent · CC BY-SA 4.0 · Wikimedia Commons",
+            WikimediaImageSource.parseCredit(json),
+        )
+    }
+
+    @Test
+    fun `credit falls back when the license is missing`() {
+        val json = """{"image":{"artist":{"text":"Anonymous"}}}"""
+
+        assertEquals("Anonymous · Wikimedia Commons", WikimediaImageSource.parseCredit(json))
+    }
+
+    @Test
+    fun `credit is null when there is no image section`() {
+        assertNull(WikimediaImageSource.parseCredit("""{"tfa":{"title":"x"}}"""))
+        assertNull(WikimediaImageSource.parseCredit("nonsense"))
+    }
+
+    @Test
+    fun `credit is cached with the image`() {
+        val date = LocalDate.of(2026, 12, 9)
+        val cache = DailyImageCache(context, "wikimedia-credit-test")
+        val fetcher = FakeFetcher()
+        fetcher.texts[WikimediaImageSource.feedUrl(date)] =
+            """{"image":{"artist":{"text":"Someone"},"license":{"type":"CC BY 4.0"},
+            "thumbnail":{"source":"https://upload.wikimedia.org/b.jpg"}}}"""
+        fetcher.bytes["https://upload.wikimedia.org/b.jpg"] = pngBytes()
+        val subject = WikimediaImageSource(cache, fetcher)
+
+        load(subject, date)
+
+        assertEquals("Someone · CC BY 4.0 · Wikimedia Commons", subject.credit(date))
+    }
 }

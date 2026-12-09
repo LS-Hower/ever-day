@@ -37,6 +37,13 @@ interface DailyImageSource {
      * 取某一天的图片，可能联网；取不到时返回 null。必须在 IO 线程调用。
      */
     suspend fun load(date: LocalDate): ImageBitmap?
+
+    /**
+     * 图片出处（作者/版权），用于分享图标注；本机生成的图源返回 null。
+     *
+     * 只读缓存，绝不联网：出处与图片一起保存，加载过一次之后离线也可用。
+     */
+    fun credit(date: LocalDate): String? = null
 }
 
 /** 本地生成的几何抽象画（离线、确定性）。 */

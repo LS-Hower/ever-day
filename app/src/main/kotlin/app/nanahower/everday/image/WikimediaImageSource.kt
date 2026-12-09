@@ -22,6 +22,8 @@ class WikimediaImageSource(
 
     override fun cached(date: LocalDate): ImageBitmap? = cache.bitmapOrNull(date)
 
+    override fun credit(date: LocalDate): String? = cache.readCredit(date)
+
     override suspend fun load(date: LocalDate): ImageBitmap? {
         cached(date)?.let { return it }
         if (date.isAfter(LocalDate.now())) return null
@@ -31,6 +33,7 @@ class WikimediaImageSource(
         val bytes = fetcher.getBytes(imageUrl) ?: return null
 
         cache.writeBytes(date, bytes)
+        parseCredit(json)?.let { cache.writeCredit(date, it) }
         return cache.bitmapOrNull(date)
     }
 
@@ -61,5 +64,37 @@ class WikimediaImageSource(
 
             return sourceOf("thumbnail") ?: sourceOf("image")
         }
+
+        /**
+         * 出处：作者 · 许可协议 · Wikimedia Commons。
+         * 例如“Giles Laurent · CC BY-SA 4.0 · Wikimedia Commons”。
+         */
+        fun parseCredit(json: String): String? = runCatching {
+            val image = JsonParser.parseString(json)
+                .asJsonObject
+                .getAsJsonObject("image")
+                ?: return null
+
+            fun text(field: String): String? = image.get(field)
+                ?.takeIf { it.isJsonObject }
+                ?.asJsonObject
+                ?.get("text")
+                ?.takeIf { it.isJsonPrimitive }
+                ?.asString
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+
+            val license = image.get("license")
+                ?.takeIf { it.isJsonObject }
+                ?.asJsonObject
+                ?.get("type")
+                ?.takeIf { it.isJsonPrimitive }
+                ?.asString
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+
+            val parts = listOfNotNull(text("artist"), license, "Wikimedia Commons")
+            parts.joinToString(" · ")
+        }.getOrNull()
     }
 }

@@ -102,6 +102,7 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
     fun shareToday() {
         viewModelScope.launch(Dispatchers.IO) {
             val snapshot = _state.value
+            val source = container.imageSources.byId(container.settings.imageSourceId)
             val message = runCatching {
                 val bitmap = ShareCard.render(
                     date = snapshot.date,
@@ -110,6 +111,8 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
                     totalCheckedDays = snapshot.totalCheckedDays,
                     image = snapshot.image,
                     quote = snapshot.quote,
+                    sourceName = source.displayName,
+                    credit = source.credit(snapshot.date),
                 )
                 val saved = GallerySaver.save(
                     context = container.applicationContext,

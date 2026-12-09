@@ -19,7 +19,7 @@ import java.time.format.DateTimeFormatter
 object ShareCard {
 
     const val WIDTH = 1080
-    const val HEIGHT = 1440
+    const val HEIGHT = 1760
 
     private const val MARGIN = 72f
     private const val BRAND = 0xFF2E7D5B.toInt()
@@ -36,6 +36,8 @@ object ShareCard {
         totalCheckedDays: Int,
         image: ImageBitmap?,
         quote: String,
+        sourceName: String? = null,
+        credit: String? = null,
     ): Bitmap {
         val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -75,11 +77,45 @@ object ShareCard {
         val quotePaint = textPaint(40f, INK, Typeface.NORMAL)
         drawWrapped(canvas, quote, quotePaint, MARGIN, imageTop + imageSize + 176f, WIDTH - MARGIN * 2, 58f)
 
+        // 图片出处：必应、维基共享资源都要求标注来源
+        val creditText = buildCredit(sourceName, credit)
+        if (creditText != null) {
+            val creditPaint = textPaint(26f, MUTED, Typeface.NORMAL)
+            canvas.drawText(
+                ellipsize(creditText, creditPaint, WIDTH - MARGIN * 2),
+                MARGIN,
+                HEIGHT - 140f,
+                creditPaint,
+            )
+        }
+
         // 页脚
         val footerPaint = textPaint(32f, MUTED, Typeface.NORMAL)
-        canvas.drawText("ever-day", MARGIN, HEIGHT - 56f, footerPaint)
+        canvas.drawText("ever-day", MARGIN, HEIGHT - 64f, footerPaint)
 
         return bitmap
+    }
+
+    private fun buildCredit(sourceName: String?, credit: String?): String? {
+        val sourcePart = sourceName?.takeIf { it.isNotBlank() }?.let { "图片：$it" }
+        val creditPart = credit?.takeIf { it.isNotBlank() }
+        return when {
+            sourcePart == null && creditPart == null -> null
+            sourcePart == null -> creditPart
+            creditPart == null -> sourcePart
+            else -> "$sourcePart · $creditPart"
+        }
+    }
+
+    /** 单行显示，超出宽度时截断并加省略号。 */
+    private fun ellipsize(text: String, paint: Paint, maxWidth: Float): String {
+        if (paint.measureText(text) <= maxWidth) return text
+
+        var end = text.length
+        while (end > 1 && paint.measureText(text, 0, end) + paint.measureText("…") > maxWidth) {
+            end -= 1
+        }
+        return text.substring(0, end) + "…"
     }
 
     fun fileName(date: LocalDate): String =

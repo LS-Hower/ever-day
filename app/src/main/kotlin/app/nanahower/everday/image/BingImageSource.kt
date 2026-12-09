@@ -23,6 +23,8 @@ class BingImageSource(
 
     override fun cached(date: LocalDate): ImageBitmap? = cache.bitmapOrNull(date)
 
+    override fun credit(date: LocalDate): String? = cache.readCredit(date)
+
     override suspend fun load(date: LocalDate): ImageBitmap? {
         cached(date)?.let { return it }
 
@@ -34,6 +36,7 @@ class BingImageSource(
         val bytes = fetcher.getBytes(BASE_URL + path) ?: return null
 
         cache.writeBytes(date, bytes)
+        parseCredit(json)?.let { cache.writeCredit(date, it) }
         return cache.bitmapOrNull(date)
     }
 
@@ -58,5 +61,19 @@ class BingImageSource(
             val url = first.get("url")?.takeIf { it.isJsonPrimitive }?.asString
             return url?.takeIf { it.isNotBlank() }
         }
+
+        /** 必应自带的版权说明，例如“某某 (© someone/Getty Images)”。 */
+        fun parseCredit(json: String): String? = runCatching {
+            JsonParser.parseString(json)
+                .asJsonObject
+                .getAsJsonArray("images")
+                ?.firstOrNull()
+                ?.asJsonObject
+                ?.get("copyright")
+                ?.takeIf { it.isJsonPrimitive }
+                ?.asString
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+        }.getOrNull()
     }
 }

@@ -63,6 +63,23 @@ class ShareCardTest {
     }
 
     @Test
+    fun `renders with a credit line`() {
+        val bitmap = ShareCard.render(
+            date = date,
+            checkedTime = "08:42",
+            recordValue = 5,
+            totalCheckedDays = 9,
+            image = null,
+            quote = "今天也在这里。",
+            sourceName = "必应每日一图",
+            credit = "阿波罗神庙 (© ozgurdonmaz/Getty Images)",
+        )
+
+        assertEquals(ShareCard.WIDTH, bitmap.width)
+        bitmap.recycle()
+    }
+
+    @Test
     fun `file name carries the date`() {
         assertEquals("ever-day-20261209.png", ShareCard.fileName(date))
         assertTrue(ShareCard.fileName(date).endsWith(".png"))

@@ -42,7 +42,7 @@ ever-day/
 | `data/PackageFileIo.kt` | 通过 `contentResolver` 读写 `.everday` 文件 |
 | `data/SettingsStore.kt` | 设备标识、重置偏移（含待生效）、主题、图片源、导入导出时间 |
 | `image/DailyImageSources.kt` | **图片源**抽象与注册表（抽象图形 v1；必应/维基待接入） |
-| `share/ShareCard.kt` | 用 Canvas 画 1080×1440 的分享图 |
+| `share/ShareCard.kt` | 用 Canvas 画 1080×1760 的分享图（含图片出处） |
 | `share/GallerySaver.kt` | 写入系统相册（API 29+ 走分区存储） |
 | `ui/ArtImageRenderer.kt` | 把像素数组转成 `ImageBitmap`，固定 1024 并缓存 |
 | `ui/Quotes.kt` | 占位文案库（冻结后才成为 quote v1 的数据） |
@@ -81,6 +81,7 @@ interface DailyImageSource {
 - **今日自动抓取，历史按需抓取**：今日页直接 `load`；历史页先 `cached`，没有就显示“加载当日图片”按钮，避免翻页把流量打光。
 - HTTP 通过 `HttpFetcher` 接口注入，单元测试用假实现，不需要真的联网。
 - 维基的缩略图是 960px，足够界面（历史页 240dp）与分享图（936px）使用，不下载几 MB 的原图。
+- **出处标注**：`credit(date)` 返回作者/版权文本（必应取 `copyright`，维基拼 `artist · license · Wikimedia Commons`），与图片一起缓存到 `<date>.credit`，所以离线也能标注。分享图底部会画一行“图片：<图源> · <出处>”。
 
 ## 数据流
 
@@ -135,7 +136,6 @@ interface DailyImageSource {
 
 - 版本切换界面（需求 §5.5 待定）。
 - 联网图源缓存的空间上限与清理策略（当前只增不减）。
-- 分享图里对网络图片的署名/来源标注（必应、维基都要求注明出处，目前只在图源列表里写了名字）。
 
 ## 已知限制
 
