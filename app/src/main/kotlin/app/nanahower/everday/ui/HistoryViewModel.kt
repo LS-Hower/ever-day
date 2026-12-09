@@ -31,6 +31,10 @@ data class HistoryUiState(
     /** 联网图源的真实历史记录：不自动抓取，等用户点一下。 */
     val canLoadOnDemand: Boolean = false,
     val sourceName: String = "",
+    /** 所有可用的图源，供页面上的切换器使用。 */
+    val availableSources: List<ImageSourceItem> = emptyList(),
+    /** 当前正在查看的图源；只影响本页，不改全局设置。 */
+    val selectedSourceId: String = "",
 )
 
 class HistoryViewModel(private val container: AppContainer) : ViewModel() {
@@ -42,7 +46,26 @@ class HistoryViewModel(private val container: AppContainer) : ViewModel() {
     private val requestToken = AtomicInteger(0)
 
     init {
+        _state.value = _state.value.copy(
+            selectedSourceId = container.settings.imageSourceId,
+            availableSources = container.imageSources.all.map {
+                ImageSourceItem(
+                    id = it.id,
+                    name = it.displayName,
+                    requiresNetwork = it.requiresNetwork,
+                    deprecated = it.deprecated,
+                )
+            },
+        )
         show(LocalDate.now())
+    }
+
+    /** 在历史页临时换一个图源看这一天；不写回设置。 */
+    fun selectSource(id: String) {
+        val source = container.imageSources.byId(id)
+        if (source.id == _state.value.selectedSourceId) return
+        _state.value = _state.value.copy(selectedSourceId = source.id)
+        show(_state.value.date)
     }
 
     fun previousDay() = show(_state.value.date.minusDays(1))
@@ -68,7 +91,7 @@ class HistoryViewModel(private val container: AppContainer) : ViewModel() {
             val detail = readDetail(date)
             if (token != requestToken.get()) return@launch
 
-            val source = container.imageSources.byId(container.settings.imageSourceId)
+            val source = selectedSource()
             val cached = runCatching { source.cached(date) }.getOrNull()
             val autoLoad = !source.requiresNetwork || date == LocalDate.now()
 
@@ -77,6 +100,9 @@ class HistoryViewModel(private val container: AppContainer) : ViewModel() {
                 imageState = if (cached != null) ImageLoadState.Loaded else ImageLoadState.Idle,
                 canLoadOnDemand = cached == null && !autoLoad,
                 sourceName = source.displayName,
+                // readDetail 新建了一份状态，这里必须把页面级的字段沿用下来
+                availableSources = _state.value.availableSources,
+                selectedSourceId = _state.value.selectedSourceId,
             )
 
             if (cached == null && autoLoad) {
@@ -87,7 +113,7 @@ class HistoryViewModel(private val container: AppContainer) : ViewModel() {
 
     /** 在 IO 线程调用；[token] 用于丢弃过期结果。 */
     private suspend fun loadImage(date: LocalDate, token: Int) {
-        val source = container.imageSources.byId(container.settings.imageSourceId)
+        val source = selectedSource()
         if (_state.value.date == date) {
             _state.value = _state.value.copy(imageState = ImageLoadState.Loading, canLoadOnDemand = false)
         }
@@ -108,6 +134,9 @@ class HistoryViewModel(private val container: AppContainer) : ViewModel() {
             canLoadOnDemand = image == null && source.requiresNetwork,
         )
     }
+
+    /** 当前查看用的图源：历史页的临时选择优先，其次才是设置里的默认值。 */
+    private fun selectedSource() = container.imageSources.byId(_state.value.selectedSourceId)
 
     /** 在 IO 线程调用。 */
     private fun readDetail(date: LocalDate): HistoryUiState {

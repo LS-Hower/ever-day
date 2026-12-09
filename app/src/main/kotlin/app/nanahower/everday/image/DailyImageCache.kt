@@ -10,10 +10,16 @@ import java.time.LocalDate
  * 联网图源的本地缓存：`filesDir/daily-images/<图源 id>/<yyyy-MM-dd>.img`。
  *
  * 放在 filesDir 而不是 cacheDir：一旦系统清理缓存，历史日期的图片就再也拿不回来
- * （必应只保留最近 8 天），这与“历史可回看”冲突。代价是文件会一直增长，
- * 单张约 200–400 KB。
+ * （必应只保留最近 8 天），这与“历史可回看”冲突。
+ *
+ * 因此这里自己做上限：超过 [maxBytes] 时按最后修改时间从旧到新删除，
+ * 避免成年累月把存储吃满。
  */
-class DailyImageCache(context: Context, sourceId: String) {
+class DailyImageCache(
+    context: Context,
+    sourceId: String,
+    private val maxBytes: Long = DEFAULT_MAX_BYTES,
+) {
 
     private val dir = File(context.filesDir, "daily-images/$sourceId")
 
@@ -27,6 +33,7 @@ class DailyImageCache(context: Context, sourceId: String) {
         runCatching {
             dir.mkdirs()
             fileFor(date).writeBytes(bytes)
+            enforceLimit()
         }
     }
 
@@ -65,6 +72,23 @@ class DailyImageCache(context: Context, sourceId: String) {
         runCatching {
             dir.mkdirs()
             creditFileFor(date).writeText(credit)
+            enforceLimit()
+        }
+    }
+
+    /** 当前缓存占用的字节数（含出处文件），便于测试与排障。 */
+    fun totalBytes(): Long = dir.listFiles()?.sumOf { it.length() } ?: 0L
+
+    /** 从最旧的一天开始删，直到总量不超过上限。文件名形如 `yyyy-MM-dd`，按名字排序即按日期排序。 */
+    private fun enforceLimit() {
+        val files = dir.listFiles { file -> file.isFile }?.sortedBy { it.name } ?: return
+        var total = files.sumOf { it.length() }
+        if (total <= maxBytes) return
+
+        for (file in files) {
+            if (total <= maxBytes) break
+            val length = file.length()
+            if (file.delete()) total -= length
         }
     }
 
@@ -72,7 +96,9 @@ class DailyImageCache(context: Context, sourceId: String) {
 
     private fun creditFileFor(date: LocalDate): File = File(dir, "$date.credit")
 
-    private companion object {
-        const val MAX_DIMENSION = 1600
+    companion object {
+        /** 每个图源最多占 40 MB，按单张 300 KB 算约 130 天。 */
+        const val DEFAULT_MAX_BYTES: Long = 40L * 1024 * 1024
+        private const val MAX_DIMENSION = 1600
     }
 }

@@ -70,14 +70,15 @@ interface DailyImageSource {
 | 来源 | id | 接口 | 说明 |
 |-|-|-|-|
 | 抽象图形 v1 | `abstract-v1` | 本地算法 | 逐像素确定，固定 1024×1024 |
-| 必应每日一图 | `bing-daily` | `HPImageArchive.aspx?idx=N` | 只能回溯 7 天，更早返回“无图” |
+| 必应每日一图 | `bing-daily` | `HPImageArchive.aspx?n=8` | 一次取 8 天归档，按 `startdate` 精确匹配目标日期；匹配不到就是无图。**只有“今天”**在匹配不到时退回归档里最新一张（实测必应会滞后一天） |
 | 维基共享资源每日图片 | `wikimedia-daily` | `feed/v1/wikipedia/en/featured/yyyy/MM/dd` | 任意历史日期，取 960px 缩略图 |
 
 约定：
 
 - 名称是**描述性的**，多套并行；废弃的来源保留并标注“已停用”。
 - 联网来源抓到后写入 `filesDir/daily-images/<id>/<yyyy-MM-dd>.img`，只在这一个地方缓存；不同图源互不干扰。
-- 放 `filesDir` 而不是 `cacheDir`：系统清缓存后，必应只保留 8 天，历史图片就永久丢了。代价是文件只增不减（单张约 200–400 KB）。
+- 放 `filesDir` 而不是 `cacheDir`：系统清缓存后，必应只保留 8 天，历史图片就永久丢了。
+- **每个图源上限 40 MB**（约 130 张）：写入后按文件名（即日期）从旧到新删除，直到不超限；出处文件一并计入与删除。
 - **今日自动抓取，历史按需抓取**：今日页直接 `load`；历史页先 `cached`，没有就显示“加载当日图片”按钮，避免翻页把流量打光。
 - HTTP 通过 `HttpFetcher` 接口注入，单元测试用假实现，不需要真的联网。
 - 维基的缩略图是 960px，足够界面（历史页 240dp）与分享图（936px）使用，不下载几 MB 的原图。
@@ -132,10 +133,9 @@ interface DailyImageSource {
 
 没有 `keystore.properties` 时产出 `app-release-unsigned.apk`。开启混淆与资源压缩后 release 的 dex 约 1.9 MB。
 
-## 尚未实现
+## 图源切换
 
-- 版本切换界面（需求 §5.5 待定）。
-- 联网图源缓存的空间上限与清理策略（当前只增不减）。
+设置页选的是**默认图源**（写进 `SettingsStore.imageSourceId`）。历史页顶部有一排 `FilterChip`，可以在**不改默认设置**的前提下临时换一个图源看某一天——这是「历史可回看」里“允许用户自由选择查看哪一种”的落地方式。切换后沿用同一套规则：先看缓存，联网图源的历史日期仍需手动点“加载当日图片”。
 
 ## 已知限制
 

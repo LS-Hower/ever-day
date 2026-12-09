@@ -1,15 +1,18 @@
 package app.nanahower.everday.image
 
 import androidx.compose.ui.graphics.ImageBitmap
+import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
+import java.time.format.DateTimeFormatter
 
 /**
  * 必应每日一图。
  *
- * 必应首页的图片接口按“距今几天”索引，只保留最近 8 天：
- * `idx=0` 是今天，`idx=7` 是 7 天前。更早的日期拿不到，返回 null。
+ * 必应**没有**按日期查询的接口，只有“最近 8 天的归档”（`idx=0..7`）。
+ * 因此不能假设 `idx = 距今天数` 就一定对得上——跨时区或必应更新晚了都会差一天。
+ * 做法是一次取回整段归档，再用每条记录的 `startdate` 精确匹配目标日期；
+ * 匹配不到就认为这一天没有图，不做猜测。
  */
 class BingImageSource(
     private val cache: DailyImageCache,
@@ -27,53 +30,80 @@ class BingImageSource(
 
     override suspend fun load(date: LocalDate): ImageBitmap? {
         cached(date)?.let { return it }
+        if (date.isAfter(today())) return null
 
-        val daysAgo = ChronoUnit.DAYS.between(date, today()).toInt()
-        if (daysAgo < 0 || daysAgo > MAX_DAYS_BACK) return null
+        val json = fetcher.getText(ARCHIVE_URL) ?: return null
 
-        val json = fetcher.getText(apiUrl(daysAgo)) ?: return null
-        val path = parseImagePath(json) ?: return null
-        val bytes = fetcher.getBytes(BASE_URL + path) ?: return null
+        // 历史日期严格按 startdate 匹配；今天允许退回最新一张，
+        // 因为必应的归档常常比本地日期滞后一天（实测 12-09 时最新是 12-08）。
+        val entry = parseEntryForDate(json, date)
+            ?: (if (date == today()) parseNewest(json) else null)
+            ?: return null
+
+        val bytes = fetcher.getBytes(BASE_URL + entry.path) ?: return null
 
         cache.writeBytes(date, bytes)
-        parseCredit(json)?.let { cache.writeCredit(date, it) }
+        entry.credit?.let { cache.writeCredit(date, it) }
         return cache.bitmapOrNull(date)
     }
 
+    data class Entry(val path: String, val credit: String?)
+
     companion object {
         private const val BASE_URL = "https://www.bing.com"
-        private const val MAX_DAYS_BACK = 7
+        private const val DATE_PATTERN = "yyyyMMdd"
 
-        fun apiUrl(daysAgo: Int): String =
-            "https://www.bing.com/HPImageArchive.aspx?format=js&idx=$daysAgo&n=1&mkt=zh-CN"
+        /** 一次取回 8 天归档，按日期在本地挑。 */
+        const val ARCHIVE_URL: String =
+            "https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=zh-CN"
 
-        /** 从接口返回里取出图片路径；优先用 `urlbase` 拼固定尺寸。 */
-        fun parseImagePath(json: String): String? {
+        private val DATE: DateTimeFormatter = DateTimeFormatter.ofPattern(DATE_PATTERN)
+
+        /** 在归档里找 `startdate == date` 的那一条。 */
+        fun parseEntryForDate(json: String, date: LocalDate): Entry? {
             val images = runCatching {
                 JsonParser.parseString(json).asJsonObject.getAsJsonArray("images")
             }.getOrNull() ?: return null
 
-            val first = images.firstOrNull()?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+            val wanted = date.format(DATE)
 
-            val base = first.get("urlbase")?.takeIf { it.isJsonPrimitive }?.asString
-            if (!base.isNullOrBlank()) return "${base}_1920x1080.jpg"
-
-            val url = first.get("url")?.takeIf { it.isJsonPrimitive }?.asString
-            return url?.takeIf { it.isNotBlank() }
+            return images.firstOrNull { element ->
+                element.isJsonObject && element.asJsonObject.startDate() == wanted
+            }?.asJsonObject?.let { obj ->
+                val path = imagePath(obj) ?: return null
+                Entry(path = path, credit = obj.credit())
+            }
         }
 
-        /** 必应自带的版权说明，例如“某某 (© someone/Getty Images)”。 */
-        fun parseCredit(json: String): String? = runCatching {
-            JsonParser.parseString(json)
-                .asJsonObject
-                .getAsJsonArray("images")
-                ?.firstOrNull()
-                ?.asJsonObject
-                ?.get("copyright")
-                ?.takeIf { it.isJsonPrimitive }
-                ?.asString
-                ?.trim()
-                ?.takeIf { it.isNotEmpty() }
-        }.getOrNull()
+        /** 归档里的第一张（必应当前展示的那张）。 */
+        fun parseNewest(json: String): Entry? {
+            val images = runCatching {
+                JsonParser.parseString(json).asJsonObject.getAsJsonArray("images")
+            }.getOrNull() ?: return null
+
+            val first = images.firstOrNull { it.isJsonObject }?.asJsonObject ?: return null
+            val path = imagePath(first) ?: return null
+            return Entry(path = path, credit = first.credit())
+        }
+
+        private fun JsonObject.startDate(): String? =
+            get("startdate")?.takeIf { it.isJsonPrimitive }?.asString
+
+        private fun JsonObject.credit(): String? =
+            get("copyright")?.takeIf { it.isJsonPrimitive }?.asString?.trim()?.takeIf { it.isNotEmpty() }
+
+        /** 优先用 `urlbase` 拼固定尺寸；没有就退回 `url`。 */
+        private fun imagePath(obj: JsonObject): String? {
+            val base = obj.get("urlbase")?.takeIf { it.isJsonPrimitive }?.asString
+            if (!base.isNullOrBlank()) return "${base}_1920x1080.jpg"
+
+            return obj.get("url")?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }
+        }
+
+        /** 仅供测试与排障：把归档里的日期列出来。 */
+        fun archivedDates(json: String): List<String> = runCatching {
+            JsonParser.parseString(json).asJsonObject.getAsJsonArray("images")
+                .mapNotNull { (it as? JsonObject)?.startDate() }
+        }.getOrElse { emptyList() }
     }
 }

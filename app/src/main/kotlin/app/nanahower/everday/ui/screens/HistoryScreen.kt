@@ -1,5 +1,6 @@
 package app.nanahower.everday.ui.screens
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -30,6 +32,7 @@ fun HistoryScreen(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onToday: () -> Unit,
+    onSelectSource: (String) -> Unit,
     onLoadImage: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -55,6 +58,24 @@ fun HistoryScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 TextButton(onClick = onPrevious) { Text("‹ 前一天") }
                 TextButton(onClick = onNext) { Text("后一天 ›") }
+            }
+
+            // 图源切换器：只影响本页查看，不改全局设置。
+            if (state.availableSources.size > 1) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    state.availableSources.forEach { source ->
+                        FilterChip(
+                            selected = source.id == state.selectedSourceId,
+                            onClick = { onSelectSource(source.id) },
+                            label = { Text(source.name) },
+                        )
+                    }
+                }
             }
 
             Spacer(Modifier.height(12.dp))

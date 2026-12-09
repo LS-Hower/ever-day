@@ -1,4 +1,4 @@
-package app.nanahower.everday.image
+﻿package app.nanahower.everday.image
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -19,6 +20,14 @@ class BingImageSourceTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val today = LocalDate.of(2026, 12, 9)
+
+    /** 两天的归档：12-08 与 12-09。 */
+    private val archiveJson = """
+        {"images":[
+          {"startdate":"20261209","urlbase":"/th?id=OHR.Today","copyright":"今天的图 (© A)"},
+          {"startdate":"20261208","urlbase":"/th?id=OHR.Yesterday","copyright":"昨天的图 (© B)"}
+        ]}
+    """.trimIndent()
 
     private fun pngBytes(size: Int = 16): ByteArray {
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -45,120 +54,120 @@ class BingImageSourceTest {
         }
     }
 
-    private fun source(fetcher: HttpFetcher, cache: DailyImageCache) =
-        BingImageSource(cache, fetcher, today = { today })
+    private fun load(source: BingImageSource, date: LocalDate) =
+        kotlinx.coroutines.runBlocking {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { source.load(date) }
+        }
 
     @Test
-    fun `parses the urlbase into a fixed size image path`() {
-        val json = """
-            {"images":[{"startdate":"20261207","url":"/th?id=OHR.Sample_ZH-CN123_1920x1080.jpg&rf=x",
-            "urlbase":"/th?id=OHR.Sample_ZH-CN123","copyright":"© someone"}]}
-        """.trimIndent()
+    fun `picks the entry whose startdate matches`() {
+        val entry = BingImageSource.parseEntryForDate(archiveJson, today)
 
-        assertEquals("/th?id=OHR.Sample_ZH-CN123_1920x1080.jpg", BingImageSource.parseImagePath(json))
+        assertNotNull(entry)
+        assertEquals("/th?id=OHR.Today_1920x1080.jpg", entry!!.path)
+        assertEquals("今天的图 (© A)", entry.credit)
     }
 
     @Test
-    fun `falls back to the url field when urlbase is missing`() {
-        val json = """{"images":[{"url":"/th?id=OHR.Only_1920x1080.jpg"}]}"""
+    fun `picks an older entry by its own date rather than by day offset`() {
+        val entry = BingImageSource.parseEntryForDate(archiveJson, today.minusDays(1))
 
-        assertEquals("/th?id=OHR.Only_1920x1080.jpg", BingImageSource.parseImagePath(json))
+        assertEquals("/th?id=OHR.Yesterday_1920x1080.jpg", entry!!.path)
+        assertEquals("昨天的图 (© B)", entry!!.credit)
     }
 
     @Test
-    fun `returns null for malformed json`() {
-        assertNull(BingImageSource.parseImagePath("not json"))
-        assertNull(BingImageSource.parseImagePath("""{"images":[]}"""))
+    fun `returns null when the date is not in the archive`() {
+        assertNull(BingImageSource.parseEntryForDate(archiveJson, today.minusDays(3)))
+        assertNull(BingImageSource.parseEntryForDate("not json", today))
+        assertNull(BingImageSource.parseEntryForDate("""{"images":[]}""", today))
     }
 
     @Test
-    fun `loads and caches today's image`() {
+    fun `archive url asks for eight days at once`() {
+        assertTrue(BingImageSource.ARCHIVE_URL.contains("n=8"))
+        assertTrue(BingImageSource.ARCHIVE_URL.contains("idx=0"))
+    }
+
+    @Test
+    fun `loads the image for the requested date`() {
         val cache = DailyImageCache(context, "bing-test")
         val fetcher = FakeFetcher()
-        fetcher.texts[BingImageSource.apiUrl(0)] = """{"images":[{"urlbase":"/th?id=OHR.A"}]}"""
-        fetcher.bytes["https://www.bing.com/th?id=OHR.A_1920x1080.jpg"] = pngBytes()
+        fetcher.texts[BingImageSource.ARCHIVE_URL] = archiveJson
+        fetcher.bytes["https://www.bing.com/th?id=OHR.Yesterday_1920x1080.jpg"] = pngBytes()
+        val subject = BingImageSource(cache, fetcher, today = { today })
 
-        val image = runBlockingLoad(source(fetcher, cache), today)
+        val image = load(subject, today.minusDays(1))
 
         assertNotNull(image)
-        assertEquals(true, cache.isCached(today))
+        assertEquals(true, cache.isCached(today.minusDays(1)))
+        assertEquals("昨天的图 (© B)", subject.credit(today.minusDays(1)))
     }
 
     @Test
     fun `uses the cache instead of fetching twice`() {
         val cache = DailyImageCache(context, "bing-cache-test")
         val fetcher = FakeFetcher()
-        fetcher.texts[BingImageSource.apiUrl(1)] = """{"images":[{"urlbase":"/th?id=OHR.B"}]}"""
-        fetcher.bytes["https://www.bing.com/th?id=OHR.B_1920x1080.jpg"] = pngBytes()
-        val yesterday = today.minusDays(1)
-        val subject = source(fetcher, cache)
+        fetcher.texts[BingImageSource.ARCHIVE_URL] = archiveJson
+        fetcher.bytes["https://www.bing.com/th?id=OHR.Today_1920x1080.jpg"] = pngBytes()
+        val subject = BingImageSource(cache, fetcher, today = { today })
 
-        runBlockingLoad(subject, yesterday)
+        load(subject, today)
         val callsAfterFirst = fetcher.textCalls
-
-        val second = runBlockingLoad(subject, yesterday)
+        val second = load(subject, today)
 
         assertNotNull(second)
         assertEquals(callsAfterFirst, fetcher.textCalls)
     }
 
     @Test
-    fun `dates older than a week are not fetchable`() {
+    fun `dates outside the archive are reported as missing`() {
         val cache = DailyImageCache(context, "bing-old-test")
         val fetcher = FakeFetcher()
+        fetcher.texts[BingImageSource.ARCHIVE_URL] = archiveJson
 
-        assertNull(runBlockingLoad(source(fetcher, cache), today.minusDays(8)))
-        assertEquals(0, fetcher.textCalls)
+        assertNull(load(BingImageSource(cache, fetcher, today = { today }), today.minusDays(8)))
         assertEquals(0, fetcher.byteCalls)
     }
 
     @Test
-    fun `future dates are not fetchable`() {
+    fun `future dates are not fetched at all`() {
         val cache = DailyImageCache(context, "bing-future-test")
         val fetcher = FakeFetcher()
 
-        assertNull(runBlockingLoad(source(fetcher, cache), today.plusDays(1)))
+        assertNull(load(BingImageSource(cache, fetcher, today = { today }), today.plusDays(1)))
         assertEquals(0, fetcher.textCalls)
     }
 
     @Test
-    fun `api url embeds the day offset`() {
-        assertEquals(
-            "https://www.bing.com/HPImageArchive.aspx?format=js&idx=3&n=1&mkt=zh-CN",
-            BingImageSource.apiUrl(3),
-        )
-    }
-
-    @Test
-    fun `parses the copyright line as credit`() {
-        val json = """{"images":[{"urlbase":"/th?id=OHR.A","copyright":"阿波罗神庙 (© ozgurdonmaz/Getty Images)"}]}"""
-
-        assertEquals("阿波罗神庙 (© ozgurdonmaz/Getty Images)", BingImageSource.parseCredit(json))
-    }
-
-    @Test
-    fun `missing copyright yields no credit`() {
-        assertNull(BingImageSource.parseCredit("""{"images":[{"urlbase":"/th?id=OHR.A"}]}"""))
-        assertNull(BingImageSource.parseCredit("not json"))
-    }
-
-    @Test
-    fun `credit is cached together with the image`() {
-        val cache = DailyImageCache(context, "bing-credit-test")
+    fun `today falls back to the newest entry when bing lags a day`() {
+        // 模拟实测情况：今天是 12-09，但归档里最新的是 12-08
+        val laggingArchive = """
+            {"images":[
+              {"startdate":"20261208","urlbase":"/th?id=OHR.Latest","copyright":"最新一张"},
+              {"startdate":"20261207","urlbase":"/th?id=OHR.Older","copyright":"更早"}
+            ]}
+        """.trimIndent()
+        val cache = DailyImageCache(context, "bing-lag-test")
         val fetcher = FakeFetcher()
-        fetcher.texts[BingImageSource.apiUrl(0)] =
-            """{"images":[{"urlbase":"/th?id=OHR.C","copyright":"© Someone"}]}"""
-        fetcher.bytes["https://www.bing.com/th?id=OHR.C_1920x1080.jpg"] = pngBytes()
-        val subject = source(fetcher, cache)
+        fetcher.texts[BingImageSource.ARCHIVE_URL] = laggingArchive
+        fetcher.bytes["https://www.bing.com/th?id=OHR.Latest_1920x1080.jpg"] = pngBytes()
 
-        runBlockingLoad(subject, today)
+        val image = load(BingImageSource(cache, fetcher, today = { today }), today)
 
-        assertEquals("© Someone", cache.readCredit(today))
-        assertEquals("© Someone", subject.credit(today))
+        assertNotNull(image)
+        assertEquals("最新一张", cache.readCredit(today))
+    }
+
+    @Test
+    fun `history dates never fall back to the newest entry`() {
+        val laggingArchive = """{"images":[{"startdate":"20261208","urlbase":"/th?id=OHR.Latest"}]}"""
+        val cache = DailyImageCache(context, "bing-strict-test")
+        val fetcher = FakeFetcher()
+        fetcher.texts[BingImageSource.ARCHIVE_URL] = laggingArchive
+
+        // 12-05 不在归档里，即使存在最新一张也不应拿来充数
+        assertNull(load(BingImageSource(cache, fetcher, today = { today }), today.minusDays(4)))
+        assertEquals(0, fetcher.byteCalls)
     }
 }
-
-private fun runBlockingLoad(source: BingImageSource, date: LocalDate) =
-    kotlinx.coroutines.runBlocking {
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { source.load(date) }
-    }
