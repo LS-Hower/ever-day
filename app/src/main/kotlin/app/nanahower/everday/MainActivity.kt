@@ -109,6 +109,7 @@ class MainActivity : ComponentActivity() {
                         onPrevious = historyViewModel::previousDay,
                         onNext = historyViewModel::nextDay,
                         onToday = historyViewModel::backToToday,
+                        onLoadImage = historyViewModel::loadImageOnDemand,
                         onBack = { screen = Screen.TODAY },
                     )
 

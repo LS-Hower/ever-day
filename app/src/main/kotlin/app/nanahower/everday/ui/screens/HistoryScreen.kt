@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.nanahower.everday.ui.HistoryUiState
+import app.nanahower.everday.ui.ImageLoadState
 
 @Composable
 fun HistoryScreen(
@@ -27,6 +30,7 @@ fun HistoryScreen(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onToday: () -> Unit,
+    onLoadImage: () -> Unit,
     onBack: () -> Unit,
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -56,10 +60,48 @@ fun HistoryScreen(
             Spacer(Modifier.height(12.dp))
             DailyImage(image = state.image, size = 240.dp)
 
-            Spacer(Modifier.height(16.dp))
-            Text(text = "种子 ${state.seed}", style = MaterialTheme.typography.labelMedium)
+            // 联网图源的历史日期不自动抓取，等用户明确点一下。
+            when (state.imageState) {
+                ImageLoadState.Loading -> {
+                    Spacer(Modifier.height(8.dp))
+                    Text(text = "正在加载图片…", style = MaterialTheme.typography.labelMedium)
+                }
 
-            Spacer(Modifier.height(12.dp))
+                ImageLoadState.Failed -> {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "图片加载失败，请检查网络后重试",
+                        style = MaterialTheme.typography.labelSmall,
+                        textAlign = TextAlign.Center,
+                    )
+                    OutlinedButton(onClick = onLoadImage) { Text("重试") }
+                }
+
+                ImageLoadState.Unavailable -> {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "这一天没有可用的图片（${state.sourceName}）",
+                        style = MaterialTheme.typography.labelSmall,
+                        textAlign = TextAlign.Center,
+                    )
+                    OutlinedButton(onClick = onLoadImage) { Text("重新加载") }
+                }
+
+                else -> {
+                    if (state.canLoadOnDemand) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "「${state.sourceName}」需要联网，历史图片按需加载",
+                            style = MaterialTheme.typography.labelSmall,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        OutlinedButton(onClick = onLoadImage) { Text("加载当日图片") }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
             Text(
                 text = state.myCheckedAt?.let { "已打卡 $it" } ?: "未打卡",
                 style = MaterialTheme.typography.bodyMedium,
@@ -78,6 +120,12 @@ fun HistoryScreen(
                 textAlign = TextAlign.Center,
             )
 
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "图片源：${state.sourceName}",
+                style = MaterialTheme.typography.labelSmall,
+            )
+
             if (state.isFuture) {
                 Spacer(Modifier.height(12.dp))
                 Text(
@@ -86,6 +134,8 @@ fun HistoryScreen(
                     textAlign = TextAlign.Center,
                 )
             }
+
+            Spacer(Modifier.size(24.dp))
         }
     }
 }

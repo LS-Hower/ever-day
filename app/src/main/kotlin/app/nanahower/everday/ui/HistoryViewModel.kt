@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import app.nanahower.everday.AppContainer
 import app.nanahower.everday.core.QuotePickerV1
 import app.nanahower.everday.core.Seed
-import app.nanahower.everday.image.DailyImageSources
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,15 +17,20 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.atomic.AtomicInteger
 
+enum class ImageLoadState { Idle, Loading, Loaded, Unavailable, Failed }
+
 data class HistoryUiState(
     val loading: Boolean = true,
     val date: LocalDate = LocalDate.now(),
-    val seed: Long = 0L,
     val quote: String = "",
     val myCheckedAt: String? = null,
     val recordValue: Int = 0,
     val isFuture: Boolean = false,
     val image: ImageBitmap? = null,
+    val imageState: ImageLoadState = ImageLoadState.Idle,
+    /** 联网图源的真实历史记录：不自动抓取，等用户点一下。 */
+    val canLoadOnDemand: Boolean = false,
+    val sourceName: String = "",
 )
 
 class HistoryViewModel(private val container: AppContainer) : ViewModel() {
@@ -47,27 +51,62 @@ class HistoryViewModel(private val container: AppContainer) : ViewModel() {
 
     fun backToToday() = show(LocalDate.now())
 
-    /**
-     * 读库与取图片放在**同一个**协程里顺序执行，只有这一个协程写状态。
-     *
-     * 早先两者并发，图片先完成写入后被读库结果覆盖，导致缓存过的图片变空白。
-     */
+    /** 用户点“加载当日图片”时调用。 */
+    fun loadImageOnDemand() {
+        val date = _state.value.date
+        val token = requestToken.get()
+        viewModelScope.launch(Dispatchers.IO) {
+            loadImage(date, token)
+        }
+    }
+
     fun show(date: LocalDate) {
         val token = requestToken.incrementAndGet()
-        _state.value = _state.value.copy(date = date, loading = true)
+        _state.value = _state.value.copy(date = date, loading = true, image = null, imageState = ImageLoadState.Idle)
 
         viewModelScope.launch(Dispatchers.IO) {
             val detail = readDetail(date)
             if (token != requestToken.get()) return@launch
-            _state.value = detail
-            if (token != requestToken.get()) return@launch
 
-            val source = DailyImageSources.byId(container.settings.imageSourceId)
-            val image = runCatching { source.load(date, detail.seed) }.getOrNull()
-            if (token != requestToken.get()) return@launch
+            val source = container.imageSources.byId(container.settings.imageSourceId)
+            val cached = runCatching { source.cached(date) }.getOrNull()
+            val autoLoad = !source.requiresNetwork || date == LocalDate.now()
 
-            _state.value = _state.value.copy(image = image)
+            _state.value = detail.copy(
+                image = cached,
+                imageState = if (cached != null) ImageLoadState.Loaded else ImageLoadState.Idle,
+                canLoadOnDemand = cached == null && !autoLoad,
+                sourceName = source.displayName,
+            )
+
+            if (cached == null && autoLoad) {
+                loadImage(date, token)
+            }
         }
+    }
+
+    /** 在 IO 线程调用；[token] 用于丢弃过期结果。 */
+    private suspend fun loadImage(date: LocalDate, token: Int) {
+        val source = container.imageSources.byId(container.settings.imageSourceId)
+        if (_state.value.date == date) {
+            _state.value = _state.value.copy(imageState = ImageLoadState.Loading, canLoadOnDemand = false)
+        }
+
+        val result = runCatching { source.load(date) }
+        if (token != requestToken.get()) return
+
+        val image = result.getOrNull()
+        val state = when {
+            image != null -> ImageLoadState.Loaded
+            result.isFailure -> ImageLoadState.Failed
+            else -> ImageLoadState.Unavailable
+        }
+
+        _state.value = _state.value.copy(
+            image = image,
+            imageState = state,
+            canLoadOnDemand = image == null && source.requiresNetwork,
+        )
     }
 
     /** 在 IO 线程调用。 */
@@ -81,7 +120,6 @@ class HistoryViewModel(private val container: AppContainer) : ViewModel() {
         return HistoryUiState(
             loading = false,
             date = date,
-            seed = seed,
             quote = QuotePickerV1.pick(seed, PlaceholderQuotes.all),
             myCheckedAt = mine?.checkedAt?.atZone(zone)?.format(TIME),
             recordValue = container.checkInService.recordValueAt(deviceId, date),

@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- 联网图源（必应每日一图、维基共享资源每日图片）。 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Android 8–9 保存分享图到相册需要；Android 10 起改用分区存储，无需权限。 -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"

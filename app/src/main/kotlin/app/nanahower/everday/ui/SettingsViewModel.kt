@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.nanahower.everday.AppContainer
 import app.nanahower.everday.core.ResetOffsetPlan
-import app.nanahower.everday.image.DailyImageSources
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +14,13 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+data class ImageSourceItem(
+    val id: String,
+    val name: String,
+    val requiresNetwork: Boolean,
+    val deprecated: Boolean,
+)
+
 data class SettingsUiState(
     val loading: Boolean = true,
     val deviceId: String = "",
@@ -22,7 +28,8 @@ data class SettingsUiState(
     val pendingResetOffsetMinutes: Int? = null,
     val pendingEffectiveFrom: String? = null,
     val themeIndex: Int = 0,
-    val imageSourceId: String = DailyImageSources.default.id,
+    val imageSourceId: String = "",
+    val imageSources: List<ImageSourceItem> = emptyList(),
     val lastExportAt: String? = null,
     val lastImportAt: String? = null,
     val message: String? = null,
@@ -96,7 +103,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun setImageSource(id: String) {
-        container.settings.imageSourceId = DailyImageSources.byId(id).id
+        container.settings.imageSourceId = container.imageSources.byId(id).id
         _state.value = _state.value.copy(imageSourceId = container.settings.imageSourceId)
     }
 
@@ -114,7 +121,15 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
             pendingEffectiveFrom = settings.pendingResetOffsetEffectiveFromMillis
                 ?.let { Instant.ofEpochMilli(it).atZone(zone).format(STAMP) },
             themeIndex = settings.themeIndex,
-            imageSourceId = DailyImageSources.byId(settings.imageSourceId).id,
+            imageSourceId = container.imageSources.byId(settings.imageSourceId).id,
+            imageSources = container.imageSources.all.map {
+                ImageSourceItem(
+                    id = it.id,
+                    name = it.displayName,
+                    requiresNetwork = it.requiresNetwork,
+                    deprecated = it.deprecated,
+                )
+            },
             lastExportAt = settings.lastExportAtEpochMillis
                 ?.let { Instant.ofEpochMilli(it).atZone(zone).format(STAMP) },
             lastImportAt = settings.lastImportGeneratedAtEpochMillis

@@ -27,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import app.nanahower.everday.image.DailyImageSources
 import app.nanahower.everday.ui.SettingsUiState
 import app.nanahower.everday.ui.ThemeOptions
 import kotlin.math.roundToInt
@@ -93,7 +92,7 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(24.dp))
             SectionTitle("每日图片")
-            DailyImageSources.all.forEach { source ->
+            state.imageSources.forEach { source ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -104,7 +103,7 @@ fun SettingsScreen(
                 ) {
                     Column {
                         Text(
-                            text = if (source.deprecated) "${source.displayName}（已停用）" else source.displayName,
+                            text = if (source.deprecated) "${source.name}（已停用）" else source.name,
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Text(

@@ -13,7 +13,6 @@ import app.nanahower.everday.core.PackageCodec
 import app.nanahower.everday.core.QuotePickerV1
 import app.nanahower.everday.core.Seed
 import app.nanahower.everday.data.PackageFileIo
-import app.nanahower.everday.image.DailyImageSources
 import app.nanahower.everday.share.GallerySaver
 import app.nanahower.everday.share.ShareCard
 import kotlinx.coroutines.Dispatchers
@@ -215,9 +214,9 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     private fun loadImage(date: LocalDate, seed: Long) {
-        val source = DailyImageSources.byId(container.settings.imageSourceId)
+        val source = container.imageSources.byId(container.settings.imageSourceId)
         viewModelScope.launch(Dispatchers.IO) {
-            val image = runCatching { source.load(date, seed) }.getOrNull()
+            val image = runCatching { source.load(date) }.getOrNull()
             if (_state.value.seed == seed) {
                 _state.value = _state.value.copy(image = image)
             }

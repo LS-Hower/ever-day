@@ -54,24 +54,33 @@ ever-day/
 
 ## 图片源
 
-`DailyImageSource` 是唯一的图片入口，`DailyImageSources.all` 是注册表：
+`DailyImageSource` 是唯一的图片入口，`DailyImageSources` 是注册表（构造时注入 `Context` 与 HTTP 实现）：
 
 ```kotlin
 interface DailyImageSource {
     val id: String            // 稳定 id，写进设置，永不修改
-    val displayName: String   // 例如“抽象图形 v1”“必应每日一图”
+    val displayName: String   // “抽象图形 v1”“必应每日一图”“维基共享资源每日图片”
     val requiresNetwork: Boolean
     val deprecated: Boolean
-    suspend fun load(date: LocalDate, seed: Long): ImageBitmap?
+    fun cached(date: LocalDate): ImageBitmap?          // 只读缓存，绝不联网
+    suspend fun load(date: LocalDate): ImageBitmap?    // 可能联网，必须在 IO 线程
 }
 ```
 
+| 来源 | id | 接口 | 说明 |
+|-|-|-|-|
+| 抽象图形 v1 | `abstract-v1` | 本地算法 | 逐像素确定，固定 1024×1024 |
+| 必应每日一图 | `bing-daily` | `HPImageArchive.aspx?idx=N` | 只能回溯 7 天，更早返回“无图” |
+| 维基共享资源每日图片 | `wikimedia-daily` | `feed/v1/wikipedia/en/featured/yyyy/MM/dd` | 任意历史日期，取 960px 缩略图 |
+
 约定：
 
-- 名称是**描述性的**，不是递增版本号；多套并行存在。
-- 废弃的来源保留在列表里并标注“已停用”，不删除代码也不删数据。
-- 联网来源必须在 IO 线程调用，抓到的图片缓存到本机；今日可自动抓，历史按需抓。
-- 本地来源必须逐像素确定：`ArtImageRenderer` 固定以 1024×1024 生成，再交给 Compose 缩放。**不能**按屏幕尺寸生成——噪点依赖像素坐标，尺寸一变换，不同设备的图片就不一致了。
+- 名称是**描述性的**，多套并行；废弃的来源保留并标注“已停用”。
+- 联网来源抓到后写入 `filesDir/daily-images/<id>/<yyyy-MM-dd>.img`，只在这一个地方缓存；不同图源互不干扰。
+- 放 `filesDir` 而不是 `cacheDir`：系统清缓存后，必应只保留 8 天，历史图片就永久丢了。代价是文件只增不减（单张约 200–400 KB）。
+- **今日自动抓取，历史按需抓取**：今日页直接 `load`；历史页先 `cached`，没有就显示“加载当日图片”按钮，避免翻页把流量打光。
+- HTTP 通过 `HttpFetcher` 接口注入，单元测试用假实现，不需要真的联网。
+- 维基的缩略图是 960px，足够界面（历史页 240dp）与分享图（936px）使用，不下载几 MB 的原图。
 
 ## 数据流
 
@@ -124,10 +133,9 @@ interface DailyImageSource {
 
 ## 尚未实现
 
-- **联网图片源**（必应每日一图、维基共享资源每日图片）：`DailyImageSource` 接口与设置里的选择已经就绪，具体抓取与缓存待接入。
-- 历史页对联网图源的“按需加载”交互（加载中/失败/重试）。
-- 图片源切换后，历史页的图片缓存隔离（按 `图源 id + 日期` 分目录）。
 - 版本切换界面（需求 §5.5 待定）。
+- 联网图源缓存的空间上限与清理策略（当前只增不减）。
+- 分享图里对网络图片的署名/来源标注（必应、维基都要求注明出处，目前只在图源列表里写了名字）。
 
 ## 已知限制
 
