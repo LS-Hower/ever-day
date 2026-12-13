@@ -150,7 +150,7 @@ art/                             # 不参与构建，只作留档
 
 应用内的图标是手写 VectorDrawable，不由构建脚本生成：
 
-- `drawable/ic_launcher_foreground.xml`：按 SVG 逐元素转写（表圈、12 个刻度、三支指针、中心圆点），用 `<group android:rotation>` 复现 SVG 的 `transform="rotate(...)"`；整体缩放到 **0.8**，让表盘落在自适应图标 72/108 的安全区内。
+- `drawable/ic_launcher_foreground.xml`：按 SVG 逐元素转写（表圈、12 个刻度、三支指针、中心圆点），用 `<group android:rotation>` 复现 SVG 的 `transform="rotate(...)"`；整体缩放到 **0.55**。注意前景层虽然是 108dp，系统只显示中间的 72dp，所以留白要按 72dp 算：表盘约 47dp，占可见区域 65%。
 - `drawable/ic_launcher_background.xml`：纯白，与 SVG 背景一致。
 - `drawable/launch_background.xml`：白底 + 居中图标，作为启动窗口背景。
 - minSdk 26，只需 `mipmap-anydpi-v26` 的自适应图标，不需要位图兜底。
