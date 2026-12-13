@@ -124,7 +124,8 @@ def main() -> int:
 
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / f"v{OUTPUT_VERSION}.json").write_text(body, encoding="utf-8")
+    # 显式用 LF：Windows 上 write_text 默认会写 CRLF，那样资产字节与 manifest 里的 sha256 就对不上了。
+    (out_dir / f"v{OUTPUT_VERSION}.json").write_text(body, encoding="utf-8", newline="\n")
 
     manifest = {
         "version": OUTPUT_VERSION,
@@ -144,7 +145,7 @@ def main() -> int:
         "duplicates": duplicates,
     }
     (out_dir / "manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n",
     )
 
     print(f"生成 {len(quotes)} 条 -> {out_dir}")

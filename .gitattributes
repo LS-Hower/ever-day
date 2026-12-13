@@ -5,6 +5,9 @@
 *.cmd text eol=crlf
 *.ps1 text eol=crlf
 
+# 生成的资产必须是 LF，否则 manifest 里的 sha256 与实际文件不一致
+app/src/main/assets/** text eol=lf
+
 # Binary artifacts
 *.jar binary
 *.png binary
