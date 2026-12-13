@@ -1,6 +1,6 @@
 ﻿# 真机测试指南
 
-> 版本 0.8.1（versionCode 14）　　包名 `app.nanahower.everday`　　最低 Android 8.0（API 26）
+> 版本 0.8.2（versionCode 15）　　包名 `app.nanahower.everday`　　最低 Android 8.0（API 26）
 
 ## 1. 生成安装包
 
