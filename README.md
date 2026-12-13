@@ -2,23 +2,25 @@
 
 简单的**单人**每日打卡 app（安卓）。
 
-当前状态：0.2.0，主要功能已实现，正在真机测试。
+当前状态：0.7.0，功能基本齐备，正在真机测试。
 
 ## 文档
 
 | 文件 | 内容 |
 |-|-|
-| [`docs/requirements.md`](docs/requirements.md) | 需求说明（v2.0）：单人、补签、分享图、多图源 |
+| [`docs/requirements.md`](docs/requirements.md) | 需求说明（v2.1）：单人、打卡窗口、分享图、多图源、句子库 |
 | [`docs/data-package.md`](docs/data-package.md) | 数据包格式规范 v1：备份与恢复、合并算法 |
 | [`docs/schema/data-package-v1.schema.json`](docs/schema/data-package-v1.schema.json) | 上述格式的 JSON Schema |
-| [`docs/architecture.md`](docs/architecture.md) | 工程结构：模块划分、图片源约定、构建环境 |
+| [`docs/architecture.md`](docs/architecture.md) | 工程结构：模块划分、图片源与句子库、构建环境 |
 | [`docs/release.md`](docs/release.md) | 真机测试指南：签名、安装、验收清单、已知限制 |
+| [`NOTICE.md`](NOTICE.md) | 许可证与第三方数据来源 |
 
 ## 要点
 
 - 没有账号、没有服务器、没有“对方”：两个人各用各的，打卡后把生成的图片发到聊天软件里。
-- 每天点一下打卡；忘了可以在次日补签（截止顺延 24 小时）。
-- 每日图片由多种图源提供，可切换：本地生成的「抽象图形 v1」，以及计划中的「必应每日一图」「维基共享资源每日图片」。
+- 每天点一下打卡；窗口可调（开始/结束延迟），窗口重叠时能补上前一天。
+- 每日图片由多种图源提供，可同时启用多个：本地生成的「抽象图形 v1」、「必应每日一图」、「维基共享资源每日图片」。
+- 每日一句话来自内嵌的一言句子库快照（约 5500 条），同一日期结果固定。
 - 断连不清零，按 `2^(n-1)` 衰减（“打卡记录值”）。
 - 备份靠导出 `.everday` 文件，换机导入即可恢复。
 
@@ -38,6 +40,17 @@
 
 ```bash
 ./gradlew :core:test              # 纯 JVM 单元测试，无需模拟器
-./gradlew :app:testDebugUnitTest  # Robolectric：Room、设置、分享图
+./gradlew :app:testDebugUnitTest  # Robolectric：Room、设置、分享图、句子库
 ./gradlew :app:assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
 ```
+
+句子库是已提交的生成产物，正常构建不需要重新生成；要更新内容时见
+[`docs/architecture.md`](docs/architecture.md#句子库)。
+
+## 许可证
+
+本项目以 **GNU AGPL-3.0** 发布，原因是内嵌的句子库来自一言
+（[sentences-bundle](https://github.com/hitokoto-osc/sentences-bundle)），其授权为 AGPL-3.0。
+
+- 完整许可证：[`LICENSE`](LICENSE)
+- 第三方数据、快照 commit 与分类说明：[`NOTICE.md`](NOTICE.md)

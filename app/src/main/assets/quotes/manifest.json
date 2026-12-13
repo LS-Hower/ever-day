@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "source": "https://github.com/hitokoto-osc/sentences-bundle",
+  "source_commit": "0de0b3abf0d35343f09d6351839c51d448bedd43",
+  "source_committed_at": "2026-12-13T11:07:36Z",
+  "bundle_version": "1.0.1420",
+  "license": "AGPL-3.0",
+  "categories": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "i"
+  ],
+  "count": 5500,
+  "per_category": {
+    "a": 1469,
+    "b": 118,
+    "c": 1191,
+    "d": 1988,
+    "i": 734
+  },
+  "sha256": "1af610403c93ed0ca5fcfb73ad1f3ba7635805ccbb5360d840a2353fa31c53a4",
+  "filter_version": 1,
+  "generator": "tools/build_quotes.py",
+  "skipped_long": 23,
+  "skipped_link": 0,
+  "duplicates": 125
+}

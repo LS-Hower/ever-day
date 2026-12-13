@@ -30,6 +30,7 @@ data class SettingsUiState(
     val imageSources: List<ImageSourceItem> = emptyList(),
     val lastExportAt: String? = null,
     val lastImportAt: String? = null,
+    val quoteDataInfo: String = "",
     val message: String? = null,
 ) {
     /** 例如「10 日 08:00」不太直观，这里只给小时描述。 */
@@ -122,6 +123,9 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
                 ?.let { Instant.ofEpochMilli(it).atZone(zone).format(STAMP) },
             lastImportAt = settings.lastImportGeneratedAtEpochMillis
                 ?.let { Instant.ofEpochMilli(it).atZone(zone).format(STAMP) },
+            quoteDataInfo = container.quotes.manifest()?.let {
+                "${it.count} 条 · 一言 ${it.bundleVersion}"
+            } ?: "未内置",
             message = _state.value.message,
         )
     }

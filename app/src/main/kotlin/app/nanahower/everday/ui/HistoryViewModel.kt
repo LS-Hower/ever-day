@@ -23,6 +23,7 @@ data class HistoryUiState(
     val loading: Boolean = true,
     val date: LocalDate = LocalDate.now(),
     val quote: String = "",
+    val quoteFrom: String? = null,
     val myCheckedAt: String? = null,
     /** 这条记录是不是事后补的（打卡时刻晚于归属日期）。 */
     val backfilled: Boolean = false,
@@ -153,11 +154,13 @@ class HistoryViewModel(private val container: AppContainer) : ViewModel() {
 
         val mine = container.checkInService.recordOf(deviceId, date)
         val seed = Seed.relativeDay(date)
+        val quote = QuotePickerV1.pick(seed, container.quotes.quotes())
 
         return HistoryUiState(
             loading = false,
             date = date,
-            quote = QuotePickerV1.pick(seed, PlaceholderQuotes.all),
+            quote = quote.text,
+            quoteFrom = quote.from,
             myCheckedAt = mine?.checkedAt?.atZone(zone)?.format(TIME),
             backfilled = mine != null && container.checkInService.isBackfilled(mine),
             recordValue = container.checkInService.recordValueAt(deviceId, date),

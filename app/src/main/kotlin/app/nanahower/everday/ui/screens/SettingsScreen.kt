@@ -160,9 +160,14 @@ fun SettingsScreen(
             SectionTitle("数据")
             InfoRow("上次导出", state.lastExportAt ?: "还没有导出过")
             InfoRow("上次导入", state.lastImportAt ?: "还没有导入过")
+            InfoRow("每日一句话", state.quoteDataInfo)
             Spacer(Modifier.height(8.dp))
             Text(
                 text = "没有服务器：数据只在本机和导出的备份里。建议定期导出。",
+                style = MaterialTheme.typography.labelSmall,
+            )
+            Text(
+                text = "句子库来自一言（AGPL-3.0），已内嵌在应用里，不联网请求。",
                 style = MaterialTheme.typography.labelSmall,
             )
 

@@ -5,6 +5,7 @@ import android.content.Context
 import app.nanahower.everday.core.CheckInService
 import app.nanahower.everday.core.PackageTransferService
 import app.nanahower.everday.data.EverDayDatabase
+import app.nanahower.everday.data.QuoteRepository
 import app.nanahower.everday.data.RoomRecordStore
 import app.nanahower.everday.data.SettingsStore
 import app.nanahower.everday.image.DailyImageSources
@@ -20,6 +21,9 @@ class AppContainer(context: Context) {
     private val database: EverDayDatabase = EverDayDatabase.create(applicationContext)
 
     val settings: SettingsStore = SettingsStore(applicationContext)
+
+    /** 内嵌的句子库（一言快照），只读。 */
+    val quotes: QuoteRepository = QuoteRepository(applicationContext)
 
     val recordStore: RoomRecordStore = RoomRecordStore(database.recordDao())
 

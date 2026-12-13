@@ -38,6 +38,7 @@ object ShareCard {
         totalCheckedDays: Int,
         items: List<Item>,
         quote: String,
+        quoteFrom: String? = null,
     ): Bitmap {
         val contentWidth = WIDTH - MARGIN * 2
         val columns = if (items.size <= 1) 1 else 2
@@ -55,8 +56,11 @@ object ShareCard {
         val metricsTop = gridBottom + 56f
         val quoteTop = metricsTop + 46f
         val quoteLines = wrapLines(quote, quotePaint, contentWidth).take(4)
+        val fromLine = quoteFrom?.takeIf { it.isNotBlank() }?.let { "—— $it" }
+        val fromPaint = textPaint(26f, MUTED, Typeface.NORMAL)
+        val fromLines = fromLine?.let { wrapLines(it, fromPaint, contentWidth).take(2) }.orEmpty()
         val creditText = creditText(items)
-        val creditTop = quoteTop + quoteLines.size * 58f + 40f
+        val creditTop = quoteTop + quoteLines.size * 58f + fromLines.size * 34f + 40f
         val creditLines = creditText?.let { wrapLines(it, creditPaint, contentWidth).take(3) }.orEmpty()
         val height = (creditTop + creditLines.size * 32f + 72f).toInt()
 
@@ -100,6 +104,10 @@ object ShareCard {
 
         quoteLines.forEachIndexed { index, line ->
             canvas.drawText(line, MARGIN, quoteTop + index * 58f, quotePaint)
+        }
+
+        fromLines.forEachIndexed { index, line ->
+            canvas.drawText(line, MARGIN, quoteTop + quoteLines.size * 58f + 10f + index * 34f, fromPaint)
         }
 
         creditLines.forEachIndexed { index, line ->

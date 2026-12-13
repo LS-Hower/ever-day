@@ -142,6 +142,14 @@ fun HistoryScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
             )
+            state.quoteFrom?.let { from ->
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "—— $from",
+                    style = MaterialTheme.typography.labelSmall,
+                    textAlign = TextAlign.Center,
+                )
+            }
 
             Spacer(Modifier.height(8.dp))
             Text(

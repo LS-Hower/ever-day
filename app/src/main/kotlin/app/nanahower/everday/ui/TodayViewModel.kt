@@ -31,6 +31,7 @@ data class TodayUiState(
     val date: LocalDate = LocalDate.now(),
     val seed: Long = 0L,
     val quote: String = "",
+    val quoteFrom: String? = null,
     val checkedAtLocal: String? = null,
     val recordValue: Int = 0,
     val totalCheckedDays: Int = 0,
@@ -134,6 +135,7 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
                     totalCheckedDays = snapshot.totalCheckedDays,
                     items = items,
                     quote = snapshot.quote,
+                    quoteFrom = snapshot.quoteFrom,
                 )
                 val saved = GallerySaver.save(
                     context = container.applicationContext,
@@ -230,11 +232,14 @@ class TodayViewModel(private val container: AppContainer) : ViewModel() {
             .atZone(zone)
             .format(DateTimeFormatter.ofPattern("MM-dd HH:mm"))
 
+        val quote = QuotePickerV1.pickFor(today, container.quotes.quotes())
+
         return TodayUiState(
             loading = false,
             date = today,
             seed = Seed.relativeDay(today),
-            quote = QuotePickerV1.pick(Seed.relativeDay(today), PlaceholderQuotes.all),
+            quote = quote.text,
+            quoteFrom = quote.from,
             checkedAtLocal = record?.checkedAt
                 ?.atZone(zone)
                 ?.format(DateTimeFormatter.ofPattern("HH:mm")),

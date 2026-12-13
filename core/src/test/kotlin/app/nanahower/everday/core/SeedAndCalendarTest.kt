@@ -38,13 +38,26 @@ class SeedAndCalendarTest {
 
     @Test
     fun `quote picking is deterministic and in range`() {
-        val quotes = listOf("a", "b", "c", "d", "e")
+        val quotes = listOf(
+            Quote("a", null),
+            Quote("b", "出处 B"),
+            Quote("c", null),
+            Quote("d", null),
+            Quote("e", null),
+        )
 
         val first = QuotePickerV1.pickFor(LocalDate.of(2026, 12, 10), quotes)
         val second = QuotePickerV1.pickFor(LocalDate.of(2026, 12, 10), quotes)
 
         assertEquals(first, second)
         assertTrue(quotes.contains(first))
+    }
+
+    @Test
+    fun `quote picking keeps the source line`() {
+        val only = listOf(Quote("句子", "某个出处"))
+
+        assertEquals("某个出处", QuotePickerV1.pick(0L, only).from)
     }
 
     @Test

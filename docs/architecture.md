@@ -27,7 +27,7 @@ ever-day/
 | `RecordMerge.kt` | 合并：并集、取较早时刻、幂等 |
 | `StreakV1.kt` | 断连缓降（打卡记录值） |
 | `ArtImageV1.kt` | 抽象图形：确定性几何抽象画，输出 ARGB 像素数组 |
-| `QuotePickerV1.kt` | 每日一句话：按种子抽取 |
+| `QuotePickerV1.kt` | 每日一句话：按种子从冻结的句子库里抽取（返回句子与出处） |
 | `ResetOffsetPlan.kt` → **已删除** | 旧的“预约生效”机制被窗口模型取代，改动立即生效 |
 | `BackupReminder.kt` | 超过 30 天未导出的提醒措辞 |
 | `RecordStore.kt` | 存储契约 + 内存实现（测试用） |
@@ -41,6 +41,7 @@ ever-day/
 | `data/RoomRecordStore.kt` | `RecordStore` 的 Room 实现 |
 | `data/PackageFileIo.kt` | 通过 `contentResolver` 读写 `.everday` 文件 |
 | `data/SettingsStore.kt` | 设备标识、开始/结束延迟、主题、图源集合、导入导出时间 |
+| `data/QuoteRepository.kt` | 读取内嵌的句子库与生成清单（进程内只解析一次） |
 | `image/DailyImageSources.kt` | **图片源**抽象与注册表（抽象图形 v1；必应/维基待接入） |
 | `share/ShareCard.kt` | 用 Canvas 画 1080×1760 的分享图（含图片出处） |
 | `share/GallerySaver.kt` | 写入系统相册（API 29+ 走分区存储） |
@@ -108,6 +109,33 @@ interface DailyImageSource {
 ```
 
 换机导入时有个容易漏的点：记录以 `deviceId` 归属，新机若继续用自己新生成的 id，导入回来的历史就查不到。因此导入前先判断本机是否为空，**空设备才继承备份里的 `deviceId`**（`SettingsStore.adoptDeviceId`，只接受合法格式），已有数据的设备保持自己的标识、只做合并。
+
+## 句子库
+
+数据来自 [一言 sentences-bundle](https://github.com/hitokoto-osc/sentences-bundle)（AGPL-3.0），**内嵌固定快照**，运行时不联网。
+
+```
+vendor/sentences-bundle/          # 浅克隆的上游副本，已 gitignore
+tools/build_quotes.py             # 生成脚本（Python 3，无第三方依赖）
+app/src/main/assets/quotes/
+├── v1.json                       # { "version": 1, "quotes": [ { "text", "from" } ] }
+└── manifest.json                 # 上游 commit、bundle 版本、条数、sha256、过滤规则版本
+```
+
+重新生成：
+
+```bash
+git clone --depth 1 https://github.com/hitokoto-osc/sentences-bundle.git vendor/sentences-bundle
+python tools/build_quotes.py
+```
+
+约定：
+
+- 只取 a/b/c/d/i 五个分类；按“分类顺序 + id”输出，因此同样输入必然逐字节相同。
+- 文本去重、跳过空句与超长句（>100 字）；`from` 含链接或超长则留空，句子本身保留。
+- `generated_at` 取上游 commit 时间而不是当前时间，保证可复现。
+- 资产是**冻结快照**：要更新内容就新增 `v2.json` 并保留 `v1.json`，同时把 `QuotePickerV1.VERSION` 提一版。
+- 应用侧 `QuoteRepository` 解析后缓存；资产缺失或损坏时退化成一句中性文案，不崩溃。
 
 ## 构建环境
 
