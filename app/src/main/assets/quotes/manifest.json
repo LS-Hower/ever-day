@@ -1,5 +1,6 @@
 {
-  "version": 1,
+  "version": 0,
+  "retained": false,
   "source": "https://github.com/hitokoto-osc/sentences-bundle",
   "source_commit": "0de0b3abf0d35343f09d6351839c51d448bedd43",
   "source_committed_at": "2026-12-13T11:07:36Z",
@@ -20,7 +21,7 @@
     "d": 1988,
     "i": 734
   },
-  "sha256": "1af610403c93ed0ca5fcfb73ad1f3ba7635805ccbb5360d840a2353fa31c53a4",
+  "sha256": "ae26e97e487e8de6314213bfa87232adcd8912417135eda4d59045de5f81dd90",
   "filter_version": 1,
   "generator": "tools/build_quotes.py",
   "skipped_long": 23,

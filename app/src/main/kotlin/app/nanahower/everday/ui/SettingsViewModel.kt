@@ -124,7 +124,8 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
             lastImportAt = settings.lastImportGeneratedAtEpochMillis
                 ?.let { Instant.ofEpochMilli(it).atZone(zone).format(STAMP) },
             quoteDataInfo = container.quotes.manifest()?.let {
-                "${it.count} 条 · 一言 ${it.bundleVersion}"
+                val draft = if (it.version == 0) " · 草稿" else ""
+                "${it.count} 条 · 一言 ${it.bundleVersion}$draft"
             } ?: "未内置",
             message = _state.value.message,
         )

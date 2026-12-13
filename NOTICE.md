@@ -23,8 +23,9 @@ Third-party data
   https://github.com/hitokoto-osc/sentences-bundle
 
 该句子库以 GNU Affero General Public License v3.0 授权，因此本项目整体也采用
-AGPL-3.0。应用内嵌的是一份**冻结的快照**，由 `tools/build_quotes.py` 生成，
-不运行时联网请求。
+AGPL-3.0。应用内嵌的是一份**固定快照**，由 `tools/build_quotes.py` 生成，
+不运行时联网请求。当前内嵌的是 2026-12-13 的**草稿快照（数据集 v0）**，
+正式冻结版本将是 2026-12-15 的 v1。
 
   - 上游仓库：https://github.com/hitokoto-osc/sentences-bundle
   - 快照 commit：0de0b3abf0d35343f09d6351839c51d448bedd43

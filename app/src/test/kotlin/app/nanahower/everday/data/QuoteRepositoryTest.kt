@@ -34,6 +34,8 @@ class QuoteRepositoryTest {
         assertTrue(manifest!!.count >= 1000)
         assertTrue(manifest.sourceCommit.isNotBlank())
         assertEquals("AGPL-3.0", manifest.license)
+        // 当前是草稿快照 v0，正式冻结版本才会是 v1
+        assertEquals(0, manifest.version)
     }
 
     @Test

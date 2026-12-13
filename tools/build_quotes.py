@@ -34,7 +34,7 @@ CATEGORIES = ["a", "b", "c", "d", "i"]
 MAX_TEXT_LENGTH = 100
 MAX_FROM_LENGTH = 60
 FILTER_VERSION = 1
-OUTPUT_VERSION = 1
+OUTPUT_VERSION = 0  # 草稿快照；正式冻结的 2026-12-15 版本才是 1
 
 
 def strip_ws(value: object) -> str:
@@ -118,7 +118,7 @@ def main() -> int:
             kept += 1
         per_category[category] = kept
 
-    payload = {"version": OUTPUT_VERSION, "quotes": quotes}
+    payload = {"version": OUTPUT_VERSION, "retained": OUTPUT_VERSION > 0, "quotes": quotes}
     body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n"
     digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
 
@@ -129,6 +129,7 @@ def main() -> int:
 
     manifest = {
         "version": OUTPUT_VERSION,
+        "retained": OUTPUT_VERSION > 0,
         "source": "https://github.com/hitokoto-osc/sentences-bundle",
         "source_commit": commit,
         "source_committed_at": committed_at,

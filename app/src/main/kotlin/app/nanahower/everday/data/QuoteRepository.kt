@@ -78,7 +78,15 @@ class QuoteRepository(private val context: Context) {
     }
 
     private companion object {
-        const val QUOTES_ASSET = "quotes/v1.json"
+        /**
+         * 当前内嵌的数据集版本。
+         *
+         * v0 是草稿快照（2026-12-13），明确**不保留**；正式冻结的 2026-12-15 版本为 v1，
+         * 届时把这里改成 "v1" 并新增 v1.json 即可。
+         */
+        const val DATASET = "v0"
+
+        const val QUOTES_ASSET = "quotes/$DATASET.json"
         const val MANIFEST_ASSET = "quotes/manifest.json"
     }
 }
