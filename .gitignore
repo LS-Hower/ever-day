@@ -40,3 +40,6 @@ google-services.json
 
 # 本地打包产物
 dist/
+
+# 第三方数据的上游副本（体积大、且需要按日期/commit 重新拉取）
+vendor/
