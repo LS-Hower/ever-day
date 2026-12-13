@@ -139,6 +139,22 @@ python tools/build_quotes.py
 - 资产是**冻结快照**：要更新内容就新增数据集版本并保留旧版；v0 是特例（草稿，正式发布前可丢弃）。
 - 应用侧 `QuoteRepository` 解析后缓存；资产缺失或损坏时退化成一句中性文案，不崩溃。
 
+## 图标
+
+```
+art/                             # 不参与构建，只作留档
+├── generate_clock_icon.py       # 生成 SVG 的脚本（由 ChatGPT 编写）
+├── clock-icon.svg               # 脚本产物，图标的设计源
+└── clock-icon.png               # 1024px 预览图，仅用于文档
+```
+
+应用内的图标是手写 VectorDrawable，不由构建脚本生成：
+
+- `drawable/ic_launcher_foreground.xml`：按 SVG 逐元素转写（表圈、12 个刻度、三支指针、中心圆点），用 `<group android:rotation>` 复现 SVG 的 `transform="rotate(...)"`；整体缩放到 **0.8**，让表盘落在自适应图标 72/108 的安全区内。
+- `drawable/ic_launcher_background.xml`：纯白，与 SVG 背景一致。
+- `drawable/launch_background.xml`：白底 + 居中图标，作为启动窗口背景。
+- minSdk 26，只需 `mipmap-anydpi-v26` 的自适应图标，不需要位图兜底。
+
 ## 构建环境
 
 | 项 | 值 | 说明 |

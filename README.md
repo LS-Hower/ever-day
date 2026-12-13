@@ -54,3 +54,14 @@
 
 - 完整许可证：[`LICENSE`](LICENSE)
 - 第三方数据、快照 commit 与分类说明：[`NOTICE.md`](NOTICE.md)
+
+## 署名与来源
+
+| 内容 | 来源 |
+|-|-|
+| 应用代码 | **绝大部分由 DeepSeek 编写**（AI 辅助开发），少量人工调整 |
+| 图标生成脚本 [`art/generate_clock_icon.py`](art/generate_clock_icon.py) | 由 **ChatGPT** 编写；生成的 `art/clock-icon.svg` 用作应用图标 |
+| 每日一句话数据 | **一言（Hitokoto）** 的 sentences-bundle，AGPL-3.0，见 [`NOTICE.md`](NOTICE.md) |
+
+<img src="art/clock-icon.png" width="160" alt="ever-day 图标">
+

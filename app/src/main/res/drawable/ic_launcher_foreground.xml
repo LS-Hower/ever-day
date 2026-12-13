@@ -1,34 +1,158 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  自适应图标的前景层：一个米色圆盘 + 细环 + 绿色圆点，
-  与每日图片的几何抽象风格同源。形状都在 72dp 安全区内。
+  自适应图标的前景层：由 art/clock-icon.svg 手工转写。
+  表盘外径 810/1024（含描边），自适应图标的安全区只有 72/108，所以整体缩到 0.8，
+  留出被系统裁切成圆形/方圆形时的余量。
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
 
-    <!-- 细环 -->
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M54,54 m-33,0 a33,33 0 1,0 66,0 a33,33 0 1,0 -66,0"
-        android:strokeColor="@color/brand_cream"
-        android:strokeAlpha="0.55"
-        android:strokeWidth="3" />
+    <group
+        android:pivotX="512"
+        android:pivotY="512"
+        android:scaleX="0.8"
+        android:scaleY="0.8">
 
-    <!-- 圆盘 -->
-    <path
-        android:fillColor="@color/brand_cream"
-        android:pathData="M54,54 m-24,0 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0" />
+        <!-- 表圈：r=390、描边 30 -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M512,122 A390,390 0 0,1 512,902 A390,390 0 0,1 512,122"
+            android:strokeColor="#17233B"
+            android:strokeLineCap="round"
+            android:strokeWidth="30" />
 
-    <!-- 圆盘中心的绿点 -->
-    <path
-        android:fillColor="@color/brand_green"
-        android:pathData="M54,54 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" />
+        <!-- 12 个刻度：整点粗、其余细，绕表心旋转 -->
+        <group android:pivotX="512" android:pivotY="512" android:rotation="0">
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M512,162 L512,203"
+                android:strokeColor="#17233B"
+                android:strokeLineCap="round"
+                android:strokeWidth="18" />
+        </group>
+        <group android:pivotX="512" android:pivotY="512" android:rotation="30">
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M512,162 L512,218"
+                android:strokeColor="#62718A"
+                android:strokeLineCap="round"
+                android:strokeWidth="12" />
+        </group>
+        <group android:pivotX="512" android:pivotY="512" android:rotation="60">
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M512,162 L512,218"
+                android:strokeColor="#62718A"
+                android:strokeLineCap="round"
+                android:strokeWidth="12" />
+        </group>
+        <group android:pivotX="512" android:pivotY="512" android:rotation="90">
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M512,162 L512,203"
+                android:strokeColor="#17233B"
+                android:strokeLineCap="round"
+                android:strokeWidth="18" />
+        </group>
+        <group android:pivotX="512" android:pivotY="512" android:rotation="120">
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M512,162 L512,218"
+                android:strokeColor="#62718A"
+                android:strokeLineCap="round"
+                android:strokeWidth="12" />
+        </group>
+        <group android:pivotX="512" android:pivotY="512" android:rotation="150">
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M512,162 L512,218"
+                android:strokeColor="#62718A"
+                android:strokeLineCap="round"
+                android:strokeWidth="12" />
+        </group>
+        <group android:pivotX="512" android:pivotY="512" android:rotation="180">
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M512,162 L512,203"
+                android:strokeColor="#17233B"
+                android:strokeLineCap="round"
+                android:strokeWidth="18" />
+        </group>
+        <group android:pivotX="512" android:pivotY="512" android:rotation="210">
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M512,162 L512,218"
+                android:strokeColor="#62718A"
+                android:strokeLineCap="round"
+                android:strokeWidth="12" />
+        </group>
+        <group android:pivotX="512" android:pivotY="512" android:rotation="240">
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M512,162 L512,218"
+                android:strokeColor="#62718A"
+                android:strokeLineCap="round"
+                android:strokeWidth="12" />
+        </group>
+        <group android:pivotX="512" android:pivotY="512" android:rotation="270">
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M512,162 L512,203"
+                android:strokeColor="#17233B"
+                android:strokeLineCap="round"
+                android:strokeWidth="18" />
+        </group>
+        <group android:pivotX="512" android:pivotY="512" android:rotation="300">
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M512,162 L512,218"
+                android:strokeColor="#62718A"
+                android:strokeLineCap="round"
+                android:strokeWidth="12" />
+        </group>
+        <group android:pivotX="512" android:pivotY="512" android:rotation="330">
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M512,162 L512,218"
+                android:strokeColor="#62718A"
+                android:strokeLineCap="round"
+                android:strokeWidth="12" />
+        </group>
 
-    <!-- 右上角的小方点，像画里随手点的一笔 -->
-    <path
-        android:fillColor="@color/brand_cream"
-        android:pathData="M74,30 h8 v8 h-8 z" />
+        <!-- 时针与分针在 9:49 重合，秒针单独一支 -->
+        <group android:pivotX="512" android:pivotY="512" android:rotation="294.545454545455">
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M512,512 L512,242"
+                android:strokeColor="#17233B"
+                android:strokeLineCap="round"
+                android:strokeWidth="22" />
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M512,512 L512,345"
+                android:strokeColor="#17233B"
+                android:strokeLineCap="round"
+                android:strokeWidth="42" />
+        </group>
+
+        <group android:pivotX="512" android:pivotY="512" android:rotation="32.727272727273">
+            <path
+                android:fillColor="#00000000"
+                android:pathData="M512,561 L512,224"
+                android:strokeColor="#245BE8"
+                android:strokeLineCap="round"
+                android:strokeWidth="13" />
+        </group>
+
+        <!-- 中心圆点 -->
+        <path
+            android:fillColor="#17233B"
+            android:pathData="M512,489 A23,23 0 0,1 512,535 A23,23 0 0,1 512,489" />
+        <path
+            android:fillColor="#245BE8"
+            android:pathData="M512,503 A9,9 0 0,1 512,521 A9,9 0 0,1 512,503" />
+    </group>
 </vector>
