@@ -30,9 +30,9 @@
 
 同一天在任何设备上都会生成同一张图（尺寸固定 1024×1024，显示时再缩放）：
 
-| 2026-12-12（种子 −4） | 2026-12-16（种子 0） | 2026-12-20（种子 4） |
+| 2026-12-08（种子 −8） | 2026-12-16（种子 0） | 2026-12-25（种子 9） |
 |-|-|-|
-| ![](docs/samples/art-2026-12-12.png) | ![](docs/samples/art-2026-12-16.png) | ![](docs/samples/art-2026-12-20.png) |
+| ![](docs/samples/art-2026-12-08.png) | ![](docs/samples/art-2026-12-16.png) | ![](docs/samples/art-2026-12-25.png) |
 
 生成算法见 [`docs/architecture.md`](docs/architecture.md)，样例由 `:core` 的 `ArtImageSampleTest` 导出。
 

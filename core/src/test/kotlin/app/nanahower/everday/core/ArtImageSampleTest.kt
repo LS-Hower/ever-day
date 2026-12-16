@@ -1,4 +1,4 @@
-package app.nanahower.everday.core
+﻿package app.nanahower.everday.core
 
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,8 +22,8 @@ class ArtImageSampleTest {
             writePng(ArtImageV1.render(seed, size), size, File(dir, "art-seed-$seed.png"))
         }
 
-        // 文档用的缩小版：2026-12-12 / 12-16 / 12-20 对应种子 -4 / 0 / 4
-        listOf(-4L, 0L, 4L).forEach { seed ->
+        // 文档用的缩小版：2026-12-08 / 12-16 / 12-25 对应种子 -8 / 0 / 9
+        listOf(-8L, 0L, 9L).forEach { seed ->
             writePng(ArtImageV1.render(seed, 256), 256, File(dir, "readme-seed-$seed.png"))
         }
     }
