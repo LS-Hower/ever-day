@@ -13,6 +13,7 @@
 | [`docs/schema/data-package-v1.schema.json`](docs/schema/data-package-v1.schema.json) | 上述格式的 JSON Schema |
 | [`docs/architecture.md`](docs/architecture.md) | 工程结构：模块划分、图片源与句子库、构建环境 |
 | [`docs/release.md`](docs/release.md) | 真机测试指南：签名、安装、验收清单、已知限制 |
+| [`docs/roadmap.md`](docs/roadmap.md) | 未来改进方向（删除记录、抽象图形 v2 等） |
 | [`CHANGELOG.md`](CHANGELOG.md) | 版本更新记录 |
 | [`NOTICE.md`](NOTICE.md) | 许可证与第三方数据来源 |
 
@@ -29,9 +30,9 @@
 
 同一天在任何设备上都会生成同一张图（尺寸固定 1024×1024，显示时再缩放）：
 
-| 2026-12-10（种子 −6） | 2027-01-15（种子 30） |
-|-|-|
-| ![](docs/samples/art-2026-12-10.png) | ![](docs/samples/art-2027-01-15.png) |
+| 2026-12-12（种子 −4） | 2026-12-16（种子 0） | 2026-12-20（种子 4） |
+|-|-|-|
+| ![](docs/samples/art-2026-12-12.png) | ![](docs/samples/art-2026-12-16.png) | ![](docs/samples/art-2026-12-20.png) |
 
 生成算法见 [`docs/architecture.md`](docs/architecture.md)，样例由 `:core` 的 `ArtImageSampleTest` 导出。
 

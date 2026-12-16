@@ -1,4 +1,4 @@
-﻿# 真机测试指南
+# 真机测试指南
 
 > 版本 0.9.0（versionCode 16）　　包名 `app.nanahower.everday`　　最低 Android 8.0（API 26）
 
@@ -19,6 +19,22 @@
 ```
 13:C7:CC:5C:99:C2:6B:77:DA:9D:82:AC:0E:8B:87:8F:B9:43:4A:91:F2:B4:E4:BB:FD:98:94:20:29:80:7F:D3
 ```
+
+### 需要长期保存的文件
+
+| 文件 | 用途 | 丢失的后果 |
+|-|-|-|
+| `keystore/release.keystore` | 签名私钥（不入库） | 无法再发布能覆盖升级的版本 |
+| `keystore.properties` | 密钥路径、口令、别名（不入库） | 同上，且密钥可能打不开 |
+| 应用内导出的 `.everday` 文件 | 你的打卡数据备份 | 手机丢失/重装时历史一起丢 |
+| 本仓库（源码、文档、`app/src/main/assets/quotes/v1.json`、`NOTICE.md`、`art/`） | 代码与冻结的数据快照 | 需要重新生成或重写 |
+
+以下内容**不需要特意保存**，可以从仓库或上游重建：
+
+- `dist/ever-day-*.apk`：用保存的密钥重新执行 `assembleRelease` 即可；
+- `vendor/sentences-bundle`：重新浅克隆即可，`assets/quotes/manifest.json` 里记录了 commit（`d0f43f2`）与 bundle 版本（`v1.0.1422`）；
+- `docs/samples/*.png`、`app/build`、`.gradle-user`：由 `ArtImageSampleTest` 或构建重新生成；
+- 签名证书指纹已记录在上面的代码块里，可用来核对任意一个 APK 是否由同一把密钥签发。
 
 ## 2. 安装
 
