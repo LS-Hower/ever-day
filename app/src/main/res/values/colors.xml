@@ -1,11 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 图标配色（取自 art/clock-icon.svg） -->
+    <!-- 图标与启动画面的配色（取自 art/clock-icon.svg） -->
     <color name="clock_ink">#17233B</color>
     <color name="clock_accent">#245BE8</color>
     <color name="clock_bg">#FFFFFF</color>
-
-    <color name="brand_green">#2E7D5B</color>
-    <color name="brand_cream">#F4EBDD</color>
-    <color name="window_background">#F7F4EE</color>
 </resources>

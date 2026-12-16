@@ -2,7 +2,7 @@
 
 简单的**单人**每日打卡 app（安卓）。
 
-当前状态：0.9.0，功能齐备，正在真机测试。
+当前状态：**0.9.0**，功能齐备，已通过真机验收。
 
 ## 文档
 
@@ -13,6 +13,7 @@
 | [`docs/schema/data-package-v1.schema.json`](docs/schema/data-package-v1.schema.json) | 上述格式的 JSON Schema |
 | [`docs/architecture.md`](docs/architecture.md) | 工程结构：模块划分、图片源与句子库、构建环境 |
 | [`docs/release.md`](docs/release.md) | 真机测试指南：签名、安装、验收清单、已知限制 |
+| [`CHANGELOG.md`](CHANGELOG.md) | 版本更新记录 |
 | [`NOTICE.md`](NOTICE.md) | 许可证与第三方数据来源 |
 
 ## 要点
