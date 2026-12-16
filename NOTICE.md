@@ -24,12 +24,11 @@ Third-party data
 
 该句子库以 GNU Affero General Public License v3.0 授权，因此本项目整体也采用
 AGPL-3.0。应用内嵌的是一份**固定快照**，由 `tools/build_quotes.py` 生成，
-不运行时联网请求。当前内嵌的是 2026-12-13 的**草稿快照（数据集 v0）**，
-正式冻结版本将是 2026-12-15 的 v1。
+不运行时联网请求。当前内嵌的是数据集 **v1**（2026-12-15 快照，保留在仓库中）。
 
   - 上游仓库：https://github.com/hitokoto-osc/sentences-bundle
-  - 快照 commit：0de0b3abf0d35343f09d6351839c51d448bedd43
-  - bundle 版本：v1.0.1420（2026-12-13）
+  - 快照 commit：d0f43f231b0492642e52ac1658f863ed0672ab57
+  - bundle 版本：v1.0.1422（2026-12-15）
   - 使用的分类：a 动画、b 漫画、c 游戏、d 文学、i 诗词
 
 句子的著作权归原作者所有。若你是某个句子的原作者且不希望它出现在这里，

@@ -60,8 +60,8 @@ android {
         applicationId = "app.nanahower.everday"
         minSdk = 26
         targetSdk = 34
-        versionCode = 15
-        versionName = "0.8.2"
+        versionCode = 16
+        versionName = "0.9.0"
     }
 
     buildFeatures {

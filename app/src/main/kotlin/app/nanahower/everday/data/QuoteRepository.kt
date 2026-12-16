@@ -81,10 +81,10 @@ class QuoteRepository(private val context: Context) {
         /**
          * 当前内嵌的数据集版本。
          *
-         * v0 是草稿快照（2026-12-13），明确**不保留**；正式冻结的 2026-12-15 版本为 v1，
-         * 届时把这里改成 "v1" 并新增 v1.json 即可。
+         * v1 是 2026-12-15 的冻结快照（commit d0f43f2 / bundle v1.0.1422），保留在仓库中。
+         * 之前的 v0 草稿已删除。以后更新句子库时新增 v2、改这里，并保留 v1。
          */
-        const val DATASET = "v0"
+        const val DATASET = "v1"
 
         const val QUOTES_ASSET = "quotes/$DATASET.json"
         const val MANIFEST_ASSET = "quotes/manifest.json"

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """把 vendor/ 里的一言句子库生成成应用内嵌的资产。
 
 用法：
@@ -34,7 +34,7 @@ CATEGORIES = ["a", "b", "c", "d", "i"]
 MAX_TEXT_LENGTH = 100
 MAX_FROM_LENGTH = 60
 FILTER_VERSION = 1
-OUTPUT_VERSION = 0  # 草稿快照；正式冻结的 2026-12-15 版本才是 1
+OUTPUT_VERSION = 1  # 正式冻结的数据集（2026-12-15 快照）
 
 
 def strip_ws(value: object) -> str:

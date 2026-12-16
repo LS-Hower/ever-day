@@ -118,11 +118,11 @@ interface DailyImageSource {
 vendor/sentences-bundle/          # 浅克隆的上游副本，已 gitignore
 tools/build_quotes.py             # 生成脚本（Python 3，无第三方依赖）
 app/src/main/assets/quotes/
-├── v0.json                       # 当前数据集：草稿快照（不保留）
+├── v1.json                       # 当前数据集：2026-12-15 冻结快照
 └── manifest.json                 # 上游 commit、bundle 版本、条数、sha256、是否保留、过滤规则版本
 ```
 
-数据集版本与算法版本分开：`QuoteRepository.DATASET` 决定读哪个文件（现在是 `v0`），`QuotePickerV1.VERSION` 是抽取算法的版本。v0 是草稿，换成正式的 `v1` 时新增 `v1.json`、改 `DATASET` 常量，然后可以删掉 v0。
+数据集版本与算法版本分开：`QuoteRepository.DATASET` 决定读哪个文件（现在是 `v1`），`QuotePickerV1.VERSION` 是抽取算法的版本。以后更新时新增 `v2.json`、改 `DATASET` 常量，`v1.json` 保留；2026-12-13 的草稿 v0 已删除。
 
 重新生成：
 
@@ -136,7 +136,7 @@ python tools/build_quotes.py
 - 只取 a/b/c/d/i 五个分类；按“分类顺序 + id”输出，因此同样输入必然逐字节相同。
 - 文本去重、跳过空句与超长句（>100 字）；`from` 含链接或超长则留空，句子本身保留。
 - `generated_at` 取上游 commit 时间而不是当前时间，保证可复现。
-- 资产是**冻结快照**：要更新内容就新增数据集版本并保留旧版；v0 是特例（草稿，正式发布前可丢弃）。
+- 资产是**冻结快照**：要更新内容就新增数据集版本并保留旧版。
 - 应用侧 `QuoteRepository` 解析后缓存；资产缺失或损坏时退化成一句中性文案，不崩溃。
 
 ## 图标
